@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bloom — Pregnancy Tracker</title>
+<style>
+  :root {
+    --color-text-primary: #1a1a1a;
+    --color-text-secondary: #6b6b6b;
+    --color-text-tertiary: #aaaaaa;
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f5f5f3;
+    --color-border-secondary: #d8d8d5;
+    --color-border-tertiary: #e8e8e5;
+    --border-radius-md: 10px;
+    --border-radius-lg: 14px;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'SF Mono', 'Fira Code', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); background: #fafaf8; color: var(--color-text-primary); min-height: 100vh; }
+  .app { max-width: 820px; margin: 0 auto; padding: 1rem; }
+  .screen { display: none; } .screen.active { display: block; }
+  .logo { font-size: 20px; font-weight: 500; color: var(--color-text-primary); letter-spacing: -0.5px; }
+  .logo span { color: #5DCAA5; }
+  .auth-wrap { max-width: 400px; margin: 1.5rem auto; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 2rem; }
+  .auth-wrap h2 { font-size: 18px; font-weight: 500; margin-bottom: 6px; }
+  .auth-wrap p { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 1.5rem; line-height: 1.6; }
+  .role-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1.5rem; }
+  .role-card { border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 1rem; cursor: pointer; text-align: center; background: var(--color-background-primary); }
+  .role-card.sel { border-color: #5DCAA5; background: #E1F5EE; }
+  .role-card .ri { font-size: 22px; margin-bottom: 4px; }
+  .role-card .rl { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .role-card .rs { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+  .role-card.sel .rl { color: #085041; } .role-card.sel .rs { color: #0F6E56; }
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .field input, .field select, .field textarea { width: 100%; font-size: 14px; padding: 8px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); font-family: inherit; }
+  .field textarea { min-height: 80px; resize: vertical; line-height: 1.5; }
+  .btn-primary { width: 100%; padding: 10px; background: #1D9E75; color: #fff; border: none; border-radius: var(--border-radius-md); font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 4px; font-family: inherit; }
+  .btn-primary:hover { background: #0F6E56; }
+  .btn-purple { width: 100%; padding: 10px; background: #7F77DD; color: #fff; border: none; border-radius: var(--border-radius-md); font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 4px; font-family: inherit; }
+  .btn-purple:hover { background: #534AB7; }
+  .btn-sm { padding: 7px 14px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: transparent; font-size: 13px; color: var(--color-text-secondary); cursor: pointer; font-family: inherit; }
+  .btn-sm:hover { background: var(--color-background-secondary); }
+  .auth-switch { text-align: center; margin-top: 1rem; font-size: 13px; color: var(--color-text-secondary); }
+  .auth-switch a { color: #1D9E75; cursor: pointer; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 1rem; border-bottom: 0.5px solid var(--color-border-tertiary); margin-bottom: 1.5rem; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
+  .av-mom { background: #E1F5EE; color: #0F6E56; } .av-partner { background: #EEEDFE; color: #3C3489; }
+  .week-nav { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 0.5rem; }
+  .wnav-btn { width: 34px; height: 34px; border-radius: 50%; border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .wnav-btn:hover { background: var(--color-background-secondary); }
+  .wnav-btn:disabled { opacity: 0.3; cursor: default; }
+  .week-label { font-size: 17px; font-weight: 500; color: var(--color-text-primary); min-width: 140px; text-align: center; }
+  .week-sub { text-align: center; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 1rem; }
+  .progress-track { height: 5px; background: var(--color-background-secondary); border-radius: 3px; margin-bottom: 1.5rem; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .pf-mom { background: #5DCAA5; } .pf-partner { background: #7F77DD; }
+  .tabs { display: flex; gap: 5px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .tab { padding: 6px 13px; border-radius: 20px; border: 0.5px solid var(--color-border-tertiary); background: transparent; color: var(--color-text-secondary); font-size: 12px; cursor: pointer; font-family: inherit; }
+  .tab.on { font-weight: 500; }
+  .tab-mom.on { background: #E1F5EE; border-color: #5DCAA5; color: #085041; }
+  .tab-partner.on { background: #EEEDFE; border-color: #7F77DD; color: #3C3489; }
+  .pane { display: none; } .pane.on { display: block; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .card-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 6px; }
+  .card-body { font-size: 13px; color: var(--color-text-secondary); line-height: 1.7; }
+  .friend-msg { background: #F1EFE8; border-radius: 0 var(--border-radius-lg) var(--border-radius-lg) var(--border-radius-lg); padding: 1rem 1.25rem; margin-bottom: 1rem; font-size: 13px; color: #444441; line-height: 1.7; font-style: italic; }
+  .friend-name { font-size: 11px; color: #888780; margin-bottom: 4px; font-style: normal; display: flex; align-items: center; gap: 6px; }
+  .friend-dot { width: 6px; height: 6px; border-radius: 50%; background: #5DCAA5; flex-shrink: 0; }
+  .partner-hero { background: #EEEDFE; border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .badge { display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 12px; margin: 2px; }
+  .b-teal { background: #E1F5EE; color: #085041; } .b-purple { background: #EEEDFE; color: #3C3489; }
+  .b-coral { background: #FAECE7; color: #993C1D; } .b-pink { background: #FBEAF0; color: #72243E; }
+  .recipe-block { border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); margin-bottom: 8px; overflow: hidden; }
+  .recipe-hdr { padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; background: var(--color-background-secondary); }
+  .recipe-hdr span { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .recipe-hdr em { font-size: 11px; color: var(--color-text-secondary); font-style: normal; }
+  .recipe-body { padding: 10px 14px; display: none; border-top: 0.5px solid var(--color-border-tertiary); }
+  .recipe-body.open { display: block; }
+  .recipe-body ul { padding-left: 1.1rem; font-size: 12px; color: var(--color-text-secondary); line-height: 1.8; }
+  .recipe-body p { font-size: 12px; color: var(--color-text-secondary); line-height: 1.6; margin-top: 6px; }
+  .milestone-row { display: flex; gap: 12px; margin-bottom: 12px; align-items: flex-start; }
+  .mdot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+  .mdot.done { background: #5DCAA5; } .mdot.now { background: #7F77DD; } .mdot.future { background: var(--color-border-secondary); }
+  .mtext h4 { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .mtext p { font-size: 12px; color: var(--color-text-secondary); }
+  .partner-tip { border-left: 3px solid #AFA9EC; padding: 10px 14px; margin-bottom: 8px; background: var(--color-background-secondary); border-top: 0.5px solid var(--color-border-tertiary); border-right: 0.5px solid var(--color-border-tertiary); border-bottom: 0.5px solid var(--color-border-tertiary); border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0; font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; }
+  .fun-box { background: #EEEDFE; border-radius: var(--border-radius-md); padding: 12px 16px; margin-bottom: 8px; font-size: 13px; color: #3C3489; line-height: 1.6; }
+  .fun-box strong { color: #26215C; font-weight: 500; }
+  .journal-entry { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px 14px; margin-bottom: 8px; }
+  .je-date { font-size: 11px; color: var(--color-text-tertiary); margin-bottom: 4px; }
+  .je-text { font-size: 13px; color: var(--color-text-primary); line-height: 1.6; }
+  .symptom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-bottom: 1rem; }
+  .sym-btn { padding: 7px 10px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); background: var(--color-background-primary); font-size: 12px; color: var(--color-text-secondary); cursor: pointer; text-align: center; font-family: inherit; }
+  .sym-btn.sel { background: #E1F5EE; border-color: #5DCAA5; color: #085041; font-weight: 500; }
+  .mood-row { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .mood-btn { padding: 6px 12px; border: 0.5px solid var(--color-border-tertiary); border-radius: 20px; background: var(--color-background-primary); font-size: 13px; cursor: pointer; color: var(--color-text-secondary); font-family: inherit; }
+  .mood-btn.sel { background: #FBEAF0; border-color: #ED93B1; color: #72243E; }
+  .section-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 6px; font-weight: 500; }
+  .empty-state { text-align: center; padding: 2rem; color: var(--color-text-tertiary); font-size: 13px; }
+  .code-box { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 1rem; text-align: center; margin: 1rem 0; }
+  .code-big { font-size: 28px; font-weight: 500; letter-spacing: 6px; color: var(--color-text-primary); font-family: var(--font-mono); }
+  .kick-circle { width: 120px; height: 120px; border-radius: 50%; border: 2px solid #5DCAA5; background: #E1F5EE; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 1rem; cursor: pointer; transition: transform 0.1s, background 0.15s; user-select: none; }
+  .kick-circle:active { transform: scale(0.95); }
+  .kick-num { font-size: 36px; font-weight: 500; color: #085041; }
+  .kick-lbl { font-size: 11px; color: #0F6E56; }
+  .kick-row { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 14px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .note-bubble { border-radius: var(--border-radius-lg); padding: 12px 16px; margin-bottom: 10px; max-width: 88%; }
+  .note-from-partner { background: #EEEDFE; margin-left: auto; border-bottom-right-radius: 4px; }
+  .note-from-partner .note-sender { font-size: 11px; color: #534AB7; margin-bottom: 4px; text-align: right; }
+  .note-from-partner .note-text { font-size: 13px; color: #26215C; line-height: 1.6; text-align: right; }
+  .note-from-partner .note-meta { font-size: 11px; color: #AFA9EC; margin-top: 4px; text-align: right; }
+  .note-from-mom { background: #E1F5EE; border-bottom-left-radius: 4px; }
+  .note-from-mom .note-sender { font-size: 11px; color: #1D9E75; margin-bottom: 4px; }
+  .note-from-mom .note-text { font-size: 13px; color: #085041; line-height: 1.6; }
+  .note-from-mom .note-meta { font-size: 11px; color: #9FE1CB; margin-top: 4px; }
+  .note-input-row { display: flex; gap: 8px; margin-top: 1rem; align-items: flex-end; }
+  .note-input-row textarea { flex: 1; font-size: 13px; padding: 8px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); min-height: 60px; resize: none; line-height: 1.5; font-family: inherit; }
+  .send-btn { padding: 8px 16px; border: none; border-radius: var(--border-radius-md); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; align-self: flex-end; font-family: inherit; }
+  .send-btn-partner { background: #7F77DD; color: #fff; } .send-btn-partner:hover { background: #534AB7; }
+  .send-btn-mom { background: #1D9E75; color: #fff; } .send-btn-mom:hover { background: #0F6E56; }
+  .notes-wrap { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); padding: 1rem; min-height: 120px; margin-bottom: 1rem; }
+  .unread-dot { width: 7px; height: 7px; border-radius: 50%; background: #D4537E; display: inline-block; margin-left: 4px; vertical-align: middle; }
+  .greeting-band { border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 16px; }
+  .greeting-band.mom { background: #E1F5EE; } .greeting-band.partner { background: #EEEDFE; }
+  .greeting-fruit { font-size: 52px; line-height: 1; flex-shrink: 0; }
+  .greeting-text h2 { font-size: 19px; font-weight: 500; }
+  .greeting-text.mom h2 { color: #085041; } .greeting-text.partner h2 { color: #26215C; }
+  .greeting-text p { font-size: 13px; margin-top: 2px; }
+  .greeting-text.mom p { color: #0F6E56; } .greeting-text.partner p { color: #534AB7; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+  .stat-box { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; text-align: center; }
+  .stat-num { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+  .stat-lbl { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+  .browsing-banner { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 14px; margin-bottom: 1rem; font-size: 12px; color: var(--color-text-secondary); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .notice { background: #FFF8E1; border: 0.5px solid #FFD54F; border-radius: var(--border-radius-md); padding: 12px 14px; margin-bottom: 1rem; font-size: 12px; color: #6D4C00; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- LOADING -->
+<div class="screen active" id="screen-loading">
+  <div style="text-align:center;padding:4rem 1rem">
+    <div class="logo" style="display:inline-block;margin-bottom:8px">bloom<span>.</span></div>
+    <p style="font-size:13px;color:#6b6b6b;margin-top:4px">Loading...</p>
+  </div>
+</div>
+
+<!-- WELCOME -->
+<div class="screen" id="screen-welcome">
+  <div style="text-align:center;margin:2rem 0 1.5rem">
+    <div class="logo">bloom<span>.</span></div>
+    <p style="font-size:13px;color:#6b6b6b;margin-top:4px">your pregnancy ally</p>
+  </div>
+  <div class="auth-wrap">
+    <h2>Who's signing in?</h2>
+    <p>Bloom has a space for both of you — each made just for your role.</p>
+    <div class="role-pick">
+      <div class="role-card sel" id="rc-mom" onclick="selectRole('mom')">
+        <div class="ri">🌸</div><div class="rl">Mama</div><div class="rs">Tracker + journal</div>
+      </div>
+      <div class="role-card" id="rc-partner" onclick="selectRole('partner')">
+        <div class="ri">🤝</div><div class="rl">Partner</div><div class="rs">Support + stay close</div>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="goToRole()">Continue</button>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div class="screen" id="screen-login">
+  <div style="text-align:center;margin:1.5rem 0 1rem"><div class="logo">bloom<span>.</span></div></div>
+  <div class="auth-wrap">
+    <h2 id="login-title">Welcome back</h2>
+    <p id="login-sub">Good to see you.</p>
+    <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="you@email.com"></div>
+    <div class="field"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••"></div>
+    <p id="login-error" style="color:#c0392b;font-size:12px;margin-bottom:8px;display:none">Account not found. Please sign up first.</p>
+    <button class="btn-primary" onclick="doLogin()">Sign in</button>
+    <div class="auth-switch" id="login-switch"></div>
+    <div class="auth-switch" style="margin-top:8px"><a onclick="showScreen('screen-welcome')">← Back</a></div>
+  </div>
+</div>
+
+<!-- SIGNUP MOM -->
+<div class="screen" id="screen-signup-mom">
+  <div style="text-align:center;margin:1.5rem 0 1rem"><div class="logo">bloom<span>.</span></div></div>
+  <div class="auth-wrap">
+    <h2>Create your account</h2>
+    <p>No overwhelm. Just a calm space made for you.</p>
+    <div class="field"><label>Your name</label><input type="text" id="su-name" placeholder="Sofia"></div>
+    <div class="field"><label>Email</label><input type="email" id="su-email" placeholder="you@email.com"></div>
+    <div class="field"><label>Password</label><input type="password" id="su-pass" placeholder="Create a password"></div>
+    <div class="field"><label>Due date <span style="color:var(--color-text-tertiary);font-weight:400">(optional — unlocks the calendar)</span></label><input type="date" id="su-due" placeholder="DD/MM/YYYY"></div>
+    <div class="field"><label>Current week</label>
+      <select id="su-week">
+        <option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option>
+        <option value="4" selected>Week 4</option><option value="5">Week 5</option><option value="6">Week 6</option>
+        <option value="7">Week 7</option><option value="8">Week 8</option><option value="9">Week 9</option>
+        <option value="10">Week 10</option><option value="11">Week 11</option><option value="12">Week 12</option>
+        <option value="13">Week 13</option><option value="14">Week 14</option><option value="15">Week 15</option>
+        <option value="16">Week 16</option><option value="17">Week 17</option><option value="18">Week 18</option>
+        <option value="19">Week 19</option><option value="20">Week 20</option><option value="21">Week 21</option>
+        <option value="22">Week 22</option><option value="23">Week 23</option><option value="24">Week 24</option>
+        <option value="25">Week 25</option><option value="26">Week 26</option><option value="27">Week 27</option>
+        <option value="28">Week 28</option><option value="29">Week 29</option><option value="30">Week 30</option>
+        <option value="31">Week 31</option><option value="32">Week 32</option><option value="33">Week 33</option>
+        <option value="34">Week 34</option><option value="35">Week 35</option><option value="36">Week 36</option>
+        <option value="37">Week 37</option><option value="38">Week 38</option><option value="39">Week 39</option>
+        <option value="40">Week 40</option>
+      </select>
+    </div>
+    <button class="btn-primary" onclick="doSignupMom()">Create account</button>
+    <div class="auth-switch">Already here? <a onclick="showLoginFor('mom')">Sign in</a></div>
+    <div class="auth-switch" style="margin-top:8px"><a onclick="showScreen('screen-welcome')">← Back</a></div>
+  </div>
+</div>
+
+<!-- SIGNUP PARTNER -->
+<div class="screen" id="screen-signup-partner">
+  <div style="text-align:center;margin:1.5rem 0 1rem"><div class="logo">bloom<span>.</span></div></div>
+  <div class="auth-wrap">
+    <h2>Join your partner's journey</h2>
+    <p>Enter the invite code she shared with you to link up.</p>
+    <div class="notice">⚠️ Note: Since this app uses local storage, both of you need to be on the same device for notes to sync — or you can each use the app independently. For real-time sync between devices, a backend like Firebase is needed.</div>
+    <div class="field"><label>Your name</label><input type="text" id="sp-name" placeholder="Your name"></div>
+    <div class="field"><label>Email</label><input type="email" id="sp-email" placeholder="you@email.com"></div>
+    <div class="field"><label>Password</label><input type="password" id="sp-pass" placeholder="Create a password"></div>
+    <div class="field"><label>Partner's invite code</label><input type="text" id="sp-code" placeholder="e.g. BLOOM-4821" style="text-transform:uppercase;letter-spacing:2px"></div>
+    <button class="btn-purple" onclick="doSignupPartner()">Join</button>
+    <div class="auth-switch">Already joined? <a onclick="showLoginFor('partner')">Sign in</a></div>
+    <div class="auth-switch" style="margin-top:8px"><a onclick="showScreen('screen-welcome')">← Back</a></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="screen" id="screen-main">
+  <div class="topbar">
+    <div class="logo">bloom<span>.</span></div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn-sm" id="week-update-btn" style="display:none" onclick="showWeekModal()">Update week</button>
+      <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="doSignOut()">
+        <div class="avatar" id="user-avatar">S</div>
+        <div>
+          <div style="font-size:13px;font-weight:500;color:var(--color-text-primary)" id="user-name-chip">Sofia</div>
+          <div style="font-size:11px;color:var(--color-text-tertiary)" id="user-role-chip">mama · sign out</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="week-modal" style="display:none;background:var(--color-background-secondary);border-radius:var(--border-radius-lg);padding:1.25rem;margin-bottom:1rem;border:0.5px solid var(--color-border-tertiary)">
+    <div style="font-size:14px;font-weight:500;margin-bottom:10px">What week are you on?</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="week-modal-select" style="flex:1;font-size:14px;padding:8px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);font-family:inherit">
+        <option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option>
+        <option value="4">Week 4</option><option value="5">Week 5</option><option value="6">Week 6</option>
+        <option value="7">Week 7</option><option value="8">Week 8</option><option value="9">Week 9</option>
+        <option value="10">Week 10</option><option value="11">Week 11</option><option value="12">Week 12</option>
+        <option value="13">Week 13</option><option value="14">Week 14</option><option value="15">Week 15</option>
+        <option value="16">Week 16</option><option value="17">Week 17</option><option value="18">Week 18</option>
+        <option value="19">Week 19</option><option value="20">Week 20</option><option value="21">Week 21</option>
+        <option value="22">Week 22</option><option value="23">Week 23</option><option value="24">Week 24</option>
+        <option value="25">Week 25</option><option value="26">Week 26</option><option value="27">Week 27</option>
+        <option value="28">Week 28</option><option value="29">Week 29</option><option value="30">Week 30</option>
+        <option value="31">Week 31</option><option value="32">Week 32</option><option value="33">Week 33</option>
+        <option value="34">Week 34</option><option value="35">Week 35</option><option value="36">Week 36</option>
+        <option value="37">Week 37</option><option value="38">Week 38</option><option value="39">Week 39</option>
+        <option value="40">Week 40</option>
+      </select>
+      <button class="btn-primary" style="width:auto;padding:8px 18px;margin-top:0" onclick="saveWeekModal()">Save</button>
+      <button class="btn-sm" onclick="hideWeekModal()">Cancel</button>
+    </div>
+  </div>
+
+  <div class="week-nav">
+    <button class="wnav-btn" id="btn-prev" onclick="changeWeek(-1)">&#8249;</button>
+    <div class="week-label" id="wk-label">Week 4</div>
+    <button class="wnav-btn" id="btn-next" onclick="changeWeek(1)">&#8250;</button>
+  </div>
+  <div class="week-sub" id="week-sub"></div>
+  <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:10%"></div></div>
+
+  <div id="mom-tabs-wrap" style="display:none">
+    <div class="tabs" id="mom-tabs">
+      <div class="tab tab-mom on" data-pane="pane-today">Today</div>
+      <div class="tab tab-mom" data-pane="pane-body">Your body</div>
+      <div class="tab tab-mom" data-pane="pane-meals">Meals</div>
+      <div class="tab tab-mom" data-pane="pane-miles">Milestones</div>
+      <div class="tab tab-mom" data-pane="pane-kicks">Kick counter</div>
+      <div class="tab tab-mom" data-pane="pane-notes-mom">Notes <span id="mom-unread-dot" style="display:none" class="unread-dot"></span></div>
+      <div class="tab tab-mom" data-pane="pane-journal">Journal</div>
+      <div class="tab tab-mom" data-pane="pane-fun">Fun facts</div>
+      <div class="tab tab-mom" data-pane="pane-calendar">Calendar</div>
+      <div class="tab tab-mom" data-pane="pane-invite">Invite partner</div>
+    </div>
+  </div>
+  <div id="partner-tabs-wrap" style="display:none">
+    <div class="tabs" id="partner-tabs">
+      <div class="tab tab-partner on" data-pane="pane-partner-home">This week</div>
+      <div class="tab tab-partner" data-pane="pane-partner-tips">How to help</div>
+      <div class="tab tab-partner" data-pane="pane-partner-body">Baby & body</div>
+      <div class="tab tab-partner" data-pane="pane-partner-miles">Milestones</div>
+      <div class="tab tab-partner" data-pane="pane-notes-partner">Leave a note <span id="partner-unread-dot" style="display:none" class="unread-dot"></span></div>
+      <div class="tab tab-partner" data-pane="pane-fun-p">Fun facts</div>
+    </div>
+  </div>
+
+  <div class="pane on" id="pane-today"></div>
+  <div class="pane" id="pane-body"></div>
+  <div class="pane" id="pane-meals"></div>
+  <div class="pane" id="pane-miles"></div>
+  <div class="pane" id="pane-kicks"></div>
+  <div class="pane" id="pane-notes-mom"></div>
+  <div class="pane" id="pane-journal"></div>
+  <div class="pane" id="pane-fun"></div>
+  <div class="pane" id="pane-calendar"></div>
+  <div class="pane" id="pane-invite"></div>
+  <div class="pane" id="pane-partner-home"></div>
+  <div class="pane" id="pane-partner-tips"></div>
+  <div class="pane" id="pane-partner-body"></div>
+  <div class="pane" id="pane-partner-miles"></div>
+  <div class="pane" id="pane-notes-partner"></div>
+  <div class="pane" id="pane-fun-p"></div>
+</div>
+
+</div><!-- .app -->
+
+<script>
+// ─── WEEK DATA ───────────────────────────────────────────────────────────────
+const WD={1:{fruit:"Poppy seed",e:"🌿",size:"<1mm",w:"<1g",tri:"1st",friend:"Hey, welcome — and congratulations! Week 1 is technically before conception, but your body is already gearing up. You might not even know you're pregnant yet, and that's completely okay.",body:"Your cycle has just ended and your body is preparing to ovulate. The uterine lining is rebuilding. Fertilization typically happens around day 14 of your cycle.",syms:["No symptoms yet","Possible mild cramps","PMS-like feelings"],nuts:["Folate","Iron","Vitamin B6"],meals:{b:{n:"Folate-rich avocado toast",i:["1 slice whole grain bread","½ avocado","Lemon juice","Sesame seeds","Micro greens"],s:"Mash avocado with lemon. Toast bread, top and scatter sesame seeds."},l:{n:"Spinach & lentil salad",i:["1 cup green lentils cooked","2 cups baby spinach","Cherry tomatoes","Olive oil & lemon"],s:"Toss all together. Dress with olive oil and lemon."},d:{n:"Baked salmon with sweet potato",i:["150g salmon","1 sweet potato","Broccoli","Garlic","Olive oil"],s:"Roast everything at 200°C for 25 min."}},partner:["Read about pregnancy together this week","Check in — how is she feeling emotionally?","Stock up on nourishing easy foods","Create a calm home environment"],partnerFriend:"Hey! Welcome to Bloom. Week 1 is even before conception — but you being here already says a lot.",fun:["Week 1 counts from the first day of her last period","Most pregnancies aren't detected until week 4-6","The egg hasn't even been released yet","Your body is already producing preparatory hormones"]},
+2:{fruit:"Poppy seed",e:"🌸",size:"<1mm",w:"<1g",tri:"1st",friend:"Ovulation is happening around now if you conceived this cycle. Your body is doing incredible, invisible work. Rest, eat well, and be gentle with yourself.",body:"Ovulation occurs this week. The egg travels down the fallopian tube where it may meet sperm. If fertilized, it begins dividing rapidly into a tiny bundle of cells.",syms:["No clear symptoms","Mild pelvic cramping possible","Heightened sense of smell for some"],nuts:["Folate","Zinc","Omega-3"],meals:{b:{n:"Chia seed pudding with berries",i:["4 tbsp chia seeds","1.5 cups oat milk","1 tbsp maple syrup","Fresh berries","Flaxseed"],s:"Mix chia with oat milk, refrigerate overnight. Top with berries and flaxseed."},l:{n:"Tuna & white bean salad",i:["120g canned tuna","1 cup white beans","Cucumber","Parsley","Lemon-olive oil dressing"],s:"Mix all, dress and serve chilled."},d:{n:"Trout with roasted veggies & quinoa",i:["150g rainbow trout","1 cup quinoa","Zucchini","Bell pepper","Herbs","Lemon"],s:"Roast veggies. Cook quinoa. Pan-fry trout 4 min per side."}},partner:["Be supportive without pressure — conception is emotional","Reduce household stress","Suggest a relaxing evening walk together","Stock the kitchen with nutritious foods"],partnerFriend:"Be supportive without pressure this week. Conception is emotional, and she may not even know yet if it's happened.",fun:["A fertilized egg travels 3-4 days before implanting","It divides from 1 cell to over 100 by implantation","The sex of your baby is determined at fertilization","Twins are most likely to occur at this stage"]},
+3:{fruit:"Poppy seed",e:"🫧",size:"1mm",w:"<1g",tri:"1st",friend:"Implantation may be happening right now — tiny but mighty. You might feel absolutely nothing, or a little twinge. Both are completely normal. Your body is quietly working miracles.",body:"The fertilized egg implants into the uterine lining. hCG hormone begins rising — this is what pregnancy tests detect. Some women feel implantation cramping or light spotting.",syms:["Implantation spotting possible","Mild cramping","Feeling slightly 'off'"],nuts:["Folate (critical now)","Iron","Vitamin B12"],meals:{b:{n:"Smoked salmon scrambled eggs",i:["2 eggs","40g smoked salmon","Spinach","Dill","Whole grain toast"],s:"Scramble eggs gently. Add salmon off heat. Serve on toast with spinach."},l:{n:"Lentil & roasted carrot soup",i:["1 cup red lentils","2 carrots","Cumin","Turmeric","Veggie broth","Coconut milk"],s:"Sauté carrots, add lentils, broth, spices. Simmer 20 min. Stir in coconut milk."},d:{n:"Baked cod with lemon & asparagus",i:["160g cod","Asparagus","Lemon zest","Garlic","Olive oil","Capers"],s:"Bake cod at 200°C 18 min. Roast asparagus alongside."}},partner:["She may feel unusual but not know why yet","Be extra kind and patient this week","Don't announce anything — wait until she's ready","Help her stay hydrated and well-rested"],partnerFriend:"She may feel a little off this week without knowing why. Just be kind, patient, and available.",fun:["hCG doubles every 48-72 hours in early pregnancy","This hormone is what causes morning sickness later","The embryo is made of 3 layers that become all your organs","Your baby's entire genetic blueprint is already set"]},
+4:{fruit:"Poppy seed",e:"🌱",size:"2mm",w:"<1g",tri:"1st",friend:"You've probably just found out — or are about to! Those two lines are real. It's okay if you feel a mix of everything: excited, scared, disbelieving. All of it is valid.",body:"The embryo is the size of a poppy seed. The neural tube (brain and spinal cord) is starting to form. hCG is rising rapidly — that's what caused that positive test.",syms:["Missed period","Breast tenderness","Fatigue","Mild nausea","Frequent urination"],nuts:["Folate (neural tube)","Iron","Vitamin B6","Iodine"],meals:{b:{n:"Folate avocado & poached egg toast",i:["2 eggs poached","½ avocado","Rye bread","Lemon","Micro greens"],s:"Poach eggs. Mash avocado with lemon. Layer on toast, top with eggs."},l:{n:"Chickpea & spinach stew",i:["1 can chickpeas","2 cups spinach","Tomatoes","Garlic","Cumin","Veggie broth"],s:"Sauté garlic, add chickpeas, tomatoes, broth. Simmer 15 min."},d:{n:"Salmon with brown rice & broccoli",i:["150g salmon","1 cup brown rice","Broccoli","Sesame oil","Tamari","Ginger"],s:"Cook rice. Steam broccoli. Pan-fry salmon. Dress with sesame and tamari."}},partner:["She just found out — let her set the emotional tone","Don't overwhelm with advice or Googling","Celebrate in whatever small way feels right to her","Start learning together — read this app side by side"],partnerFriend:"She just got that positive test. This moment is huge. Don't overthink it: be present, be warm, let her lead.",fun:["The neural tube closes by week 6 — folate is crucial right now","hCG levels double every 48 hours early on","Your baby is smaller than a grain of rice","Some women feel nothing at all at 4 weeks — that's fine"]},
+5:{fruit:"Sesame seed",e:"🌿",size:"4mm",w:"<1g",tri:"1st",friend:"Morning sickness might be starting to say hello — or shout. It's brutal but it usually means hormones are doing their job. Ginger, small snacks, and rest are your best friends.",body:"The embryo's heart begins beating. The brain, spinal cord, and basic organ systems are forming rapidly. Morning sickness often starts now as hCG peaks.",syms:["Nausea starting","Breast tenderness & swelling","Fatigue","Heightened smell sensitivity","Mood swings"],nuts:["Vitamin B6 (nausea)","Folate","Magnesium","Iron"],meals:{b:{n:"Ginger banana smoothie",i:["1 banana frozen","1 tsp fresh ginger","1 cup oat milk","1 tbsp almond butter","Pinch turmeric"],s:"Blend all until smooth. Sip slowly — great for nausea."},l:{n:"Plain rice with salmon & cucumber",i:["½ cup white rice","100g steamed salmon","Cucumber slices","Sesame seeds","Light soy sauce"],s:"Keep it simple. Cook rice, steam salmon gently, arrange with cucumber."},d:{n:"Veggie broth noodle bowl",i:["Soba noodles","Veggie broth","Bok choy","Edamame","Miso paste","Ginger"],s:"Dissolve miso in warm broth. Add noodles and vegetables."}},partner:["Have plain crackers by the bed before she wakes up","Don't wear strong cologne — smell sensitivity is real","Offer to cook without asking what she wants","Be endlessly patient — nausea is exhausting"],partnerFriend:"Nausea may be starting. Have crackers ready. Don't ask what she wants for dinner — she genuinely doesn't know.",fun:["Baby's heart starts beating around week 5-6","The heartbeat is about 100 beats per minute at first","Taste buds are beginning to form already","Your baby has tiny arm and leg buds appearing"]},
+6:{fruit:"Sweet pea",e:"🫛",size:"6mm",w:"<1g",tri:"1st",friend:"If nausea is going strong — you're not alone, and you're not doing anything wrong. It usually eases by week 12. Hang in there. You're doing amazingly.",body:"The embryo's heart is beating clearly and detectable on ultrasound. Facial features are beginning to form — tiny eye and ear indentations appear. The neural tube has closed.",syms:["Nausea peaks","Frequent urination","Fatigue","Bloating","Food aversions or cravings"],nuts:["Vitamin B6","Folate","Zinc","Protein"],meals:{b:{n:"Plain yogurt with banana & honey",i:["1 cup full-fat Greek yogurt","1 banana","1 tbsp honey","Granola","Walnuts"],s:"Layer and eat slowly. Easy on a nauseated stomach."},l:{n:"Salmon & avocado rice bowl",i:["100g smoked salmon","½ cup cooked jasmine rice","½ avocado","Cucumber","Sesame seeds","Light soy"],s:"Assemble bowl, drizzle with soy, top with sesame."},d:{n:"Baked tilapia with sweet potato mash",i:["150g tilapia","1 sweet potato","Butter","Thyme","Steamed green beans"],s:"Bake tilapia 18 min. Mash sweet potato with butter and thyme."}},partner:["First prenatal appointment is usually around now — go together","Hearing the heartbeat for the first time is special","She may be irritable — it's hormonal, not personal","Help research OB or midwife options"],partnerFriend:"The first prenatal appointment is usually around week 6-8. Go with her if you can. Hearing the heartbeat for the first time is a moment you won't want to miss.",fun:["By week 6 baby has tiny paddle-like hands and feet forming","The embryo is now curved like a little shrimp","Baby's brain grows by 250,000 neurons per minute","The liver and kidneys are already starting to develop"]},
+7:{fruit:"Blueberry",e:"🫐",size:"1cm",w:"1g",tri:"1st",friend:"One centimeter! Your baby is growing so fast. You're in the thick of first trimester, but every single day something new is forming. You're doing the hard, invisible work.",body:"Baby's brain is growing rapidly. Hands and feet are forming. All major organ systems are in place in rudimentary form. The face is taking shape with early eye, nose, and mouth features.",syms:["Nausea","Fatigue","Breast changes","Mood swings","Constipation may start"],nuts:["Folate","Iron","Protein","Vitamin C"],meals:{b:{n:"Spinach & egg breakfast muffins",i:["4 eggs","1 cup spinach","Cherry tomatoes","Feta","Olive oil"],s:"Whisk eggs, mix in veg and feta, pour in muffin tin. Bake 180°C 18 min."},l:{n:"Salmon niçoise-style salad",i:["100g canned salmon","2 boiled eggs","Green beans","Olives","Dijon dressing","Capers"],s:"Arrange on a plate. Dress with Dijon, lemon, and olive oil."},d:{n:"Shrimp stir-fry with noodles",i:["150g shrimp","Rice noodles","Broccoli","Bell pepper","Ginger","Tamari & sesame oil"],s:"Stir-fry shrimp and veg with ginger. Toss with noodles and tamari."}},partner:["Morning sickness is still very real — don't minimize it","Cook dinner without being asked; it's a huge gift","Research parental leave policies at work","Ask what she's worried about and just listen"],partnerFriend:"She's one centimeter away from a blueberry-sized baby. Keep showing up. Cook for her. Listen.",fun:["Baby's hands have tiny ridges that will become fingerprints","The embryo's tail has disappeared by week 7","Baby is 10,000 times larger than at conception","Eyelids are forming to protect those tiny developing eyes"]},
+8:{fruit:"Raspberry",e:"🍓",size:"1.6cm",w:"1g",tri:"1st",friend:"Week 8! Nausea may be at its peak this week — truly the roughest stretch for many. Know it usually starts to lift around week 10-12. You're already such a good mum for pushing through.",body:"Morning sickness often peaks. Baby's fingers and toes are now visible and no longer webbed. All major organs are present in early form. The heartbeat is strong at 150-170 bpm.",syms:["Nausea & vomiting","Smell sensitivity","Fatigue","Bloating","Food aversions","Headaches"],nuts:["Vitamin B6","Folate","Iron","Zinc"],meals:{b:{n:"Ginger oat smoothie bowl",i:["½ cup oats","1 banana","1 cup almond milk","1 tsp ginger","Chia seeds","Berries"],s:"Blend oats, banana, milk, ginger. Pour in bowl. Top with chia and berries."},l:{n:"Salmon & chickpea salad",i:["100g canned salmon","1 cup chickpeas","Cucumber","Cherry tomatoes","Lemon dressing"],s:"Mix all. Dress with lemon and olive oil."},d:{n:"Trout with sweet potato mash & asparagus",i:["150g rainbow trout","1 sweet potato","Asparagus","Butter","Thyme","Garlic"],s:"Roast trout 15 min. Mash potato with butter. Sear asparagus in pan."}},partner:["Crackers by her bedside before she wakes — it helps nausea","Avoid pungent foods or strong cologne","Take over chores without being asked","Go to the first ultrasound together if possible"],partnerFriend:"Nausea is peaking around week 8 — genuinely miserable. Show up quietly. Have crackers ready.",fun:["Baby's fingers and toes are no longer webbed this week","Tiny taste buds are appearing on the tongue","Baby's heart beats 150-170 times per minute","All major organs are forming right now"]},
+9:{fruit:"Cherry",e:"🍒",size:"2.3cm",w:"2g",tri:"1st",friend:"You're past the halfway point of the first trimester! Baby is now officially a fetus — not an embryo anymore. That's a real milestone, even if your body hasn't caught up with the celebration.",body:"Baby officially becomes a fetus. Bones are beginning to harden. Baby can move — though you won't feel it yet. Intestines have moved back into the abdomen.",syms:["Nausea continues","Visible bloating","Fatigue","Emotional sensitivity","Vivid dreams start"],nuts:["Calcium","Protein","Folate","Vitamin D"],meals:{b:{n:"Cottage cheese with fruit & seeds",i:["1 cup cottage cheese","Mixed berries","Pumpkin seeds","Honey","Flaxseed"],s:"Simply layer and enjoy. High protein, great for early bone development."},l:{n:"Sardine & roasted veggie flatbread",i:["1 whole grain wrap","100g sardines in oil","Roasted peppers","Arugula","Lemon","Capers"],s:"Warm the wrap. Layer sardines, peppers, arugula. Squeeze lemon."},d:{n:"Cod with white beans & kale",i:["160g cod","1 can white beans","2 cups kale","Garlic","Olive oil","Lemon"],s:"Bake cod 18 min. Sauté garlic, add beans and kale."}},partner:["She may be more emotional than usual — lean into empathy not logic","Offer to research hospital or birth center options","Cook high-protein meals without making it a big thing","Tell her she's doing a great job — she needs to hear it"],partnerFriend:"Baby is officially a fetus now — that's a real milestone. Tell her she's doing a great job. She needs to hear it more than you think.",fun:["Baby can now move spontaneously — tiny squirms","The eyelids are fused shut until week 26","Your baby's head is still half the length of their whole body","Teeth buds are forming under the gums already"]},
+10:{fruit:"Kumquat",e:"🍊",size:"3.1cm",w:"4g",tri:"1st",friend:"Double digits! You're almost through the hardest part. Many people start to feel slightly more human again this week. Your body is also starting to show — even if only you can tell.",body:"Baby's vital organs are functioning. Fingernails are forming. Baby can swallow amniotic fluid. The placenta is now supporting the pregnancy more fully.",syms:["Nausea may begin easing","Increased appetite for some","Round ligament twinges","Fatigue","Visible bump for some"],nuts:["Iron","Vitamin C","Calcium","Fiber"],meals:{b:{n:"Iron-rich spinach & egg scramble",i:["2 eggs","1 cup spinach","Mushrooms","Feta","Whole grain toast","Olive oil"],s:"Sauté mushrooms, wilt spinach, add eggs. Scramble gently. Top with feta."},l:{n:"Tuna & white bean wrap",i:["120g canned tuna","½ cup white beans","Baby spinach","Dijon mustard","Whole grain wrap"],s:"Mix tuna and beans. Add spinach and mustard. Wrap and enjoy."},d:{n:"Baked salmon with lemon-herb crust",i:["150g salmon","Panko breadcrumbs","Dill & parsley","Lemon zest","Roasted zucchini"],s:"Press herb-crumb mix onto salmon. Bake 20 min."}},partner:["Energy may start returning — suggest a gentle walk together","She may want to start telling family — respect her timeline","Research antenatal classes you could attend together","Small surprise meals or flowers go a long way"],partnerFriend:"She might be starting to feel more like herself this week. Energy returning is a big deal after weeks of exhaustion.",fun:["Baby can now make a fist!","The critical period of organ development is almost complete","Baby is the size of a kumquat — still fits in your palm","Fingernails are beginning to grow this week"]},
+11:{fruit:"Fig",e:"🍑",size:"4.1cm",w:"7g",tri:"1st",friend:"You're in the home stretch of the first trimester — just one more week! Many people start to feel genuinely better around now. The nausea often lifts. You've been SO strong.",body:"Baby is growing rapidly. Hair follicles are forming. Baby can open and close its mouth. Movements are more coordinated. Genitalia begin to differentiate.",syms:["Nausea often easing","Increased energy for some","Breast changes stabilize","Constipation common","Nasal congestion"],nuts:["Vitamin D","Calcium","Folate","Iron"],meals:{b:{n:"Whole grain pancakes with berries",i:["1 cup whole wheat flour","1 egg","1 cup oat milk","Mixed berries","Maple syrup","Greek yogurt"],s:"Mix batter, cook pancakes. Serve with yogurt and berries."},l:{n:"Salmon & avocado brown rice bowl",i:["100g smoked salmon","½ cup brown rice","½ avocado","Edamame","Cucumber","Sesame dressing"],s:"Layer in bowl. Drizzle with sesame oil, soy, and rice vinegar."},d:{n:"Prawn & vegetable coconut curry",i:["150g prawns","1 can coconut milk","1 tbsp green curry paste","Broccoli","Snap peas","Jasmine rice"],s:"Sauté curry paste 1 min. Add coconut milk, then prawns and veg. Simmer 8 min."}},partner:["The second trimester is almost here — celebrate the milestone","She may want to start telling more people — let her lead","Help plan a small celebration for end of first trimester","Keep being patient — fatigue and emotion are still real"],partnerFriend:"One more week of the first trimester. She's almost through the hardest part. Plan something small to celebrate.",fun:["Baby is now 4cm — about the size of your thumb","Tooth buds are forming for all 20 baby teeth","Baby moves constantly but you can't feel it yet","Hair follicles are appearing all over the body"]},
+12:{fruit:"Lime",e:"🍋",size:"5.4cm",w:"14g",tri:"1st",friend:"You made it to the end of your first trimester! Miscarriage risk drops significantly now. You can breathe a little easier. Take a moment — actually pause — and be proud of yourself.",body:"End of the first trimester! Miscarriage risk drops significantly. The uterus moves out of the pelvis. Nausea often eases. Baby is fully formed and now just needs to grow.",syms:["Nausea often easing","More energy returning","Visible bump","Increased discharge","Vivid dreams"],nuts:["Calcium","Iodine","Omega-3 DHA","Protein"],meals:{b:{n:"Greek yogurt parfait",i:["1 cup full-fat Greek yogurt","2 tbsp flaxseeds","Walnuts","Mixed berries","Granola","Honey"],s:"Layer yogurt, granola, and berries. Top with walnuts, flax, and honey."},l:{n:"Tuna niçoise salad",i:["120g canned tuna","2 boiled eggs","Green beans","Cherry tomatoes","Olives","Dijon dressing"],s:"Arrange on plate. Dress with Dijon, olive oil, and lemon."},d:{n:"Baked cod with lemon-herb crust",i:["160g cod","Breadcrumbs","Parsley & dill","Lemon zest","Brown rice","Steamed veg"],s:"Press herb crust onto cod. Bake 20 min. Serve with rice and veg."}},partner:["The 12-week scan is huge — be fully present, phone away","Celebrate this milestone together — she's earned it","She can now start telling people — help plan how","Plan something special to mark the end of trimester 1"],partnerFriend:"End of the first trimester — genuinely a big deal. She's been holding this secret while feeling terrible for 12 weeks. Be her hype person today.",fun:["Baby can now make facial expressions — including frowning!","All 20 baby teeth are forming under the gums","The placenta is now fully taking over hormone production","Baby squirms if you poke the belly"]},
+13:{fruit:"Peach",e:"🍑",size:"7.4cm",w:"23g",tri:"2nd",friend:"Welcome to the second trimester! This is often called the honeymoon trimester — energy returns, the bump starts showing, and for many the nausea finally says goodbye. Enjoy this.",body:"Second trimester begins! Baby's fingerprints are forming. Vocal cords are developing. Baby can make sucking movements. Intestines have fully moved back into the abdomen.",syms:["Nausea largely gone","Energy returning","Noticeable bump","Increased appetite","Round ligament pain"],nuts:["Calcium","Iron","Protein","Vitamin D"],meals:{b:{n:"Smoked salmon & cream cheese bagel",i:["1 whole grain bagel","40g smoked salmon","2 tbsp cream cheese","Capers","Cucumber","Dill"],s:"Spread cream cheese. Layer salmon, cucumber, capers, and dill."},l:{n:"Lentil & roasted carrot salad",i:["1 cup puy lentils","Roasted carrots","Arugula","Feta","Lemon-tahini dressing"],s:"Roast carrots. Toss with lentils, arugula, feta. Drizzle tahini dressing."},d:{n:"Sea bass with roasted tomatoes & polenta",i:["160g sea bass","Cherry tomatoes","Polenta","Basil","Garlic","Olive oil"],s:"Roast tomatoes with garlic. Prepare polenta. Pan-sear sea bass."}},partner:["Energy is back — plan an active date together","Help create a pregnancy announcement if she wants to share","Start researching car seats, strollers, nursery basics","She may feel more like herself again — enjoy this phase"],partnerFriend:"Welcome to the second trimester! She may finally feel like herself again. Plan something fun — a date, a trip, something to celebrate.",fun:["Baby's fingerprints are unique and already forming this week","Vocal cords are developing — baby will eventually be able to cry","Baby weighs about as much as a letter in an envelope","The second trimester is often the most comfortable"]},
+14:{fruit:"Lemon",e:"🍋",size:"8.7cm",w:"43g",tri:"2nd",friend:"Can you feel the difference yet? Many mamas say week 14 is when they finally felt like themselves again. The bump is becoming real. People might start noticing — that's exciting!",body:"Baby begins producing urine. Fine hair (lanugo) starts covering the body. The liver and spleen are producing blood cells. Baby's sex organs are fully formed.",syms:["Increased energy","Rounder belly","Stronger appetite","Occasional headaches","Nosebleeds"],nuts:["Iron","Omega-3","Calcium","Vitamin C"],meals:{b:{n:"Iron-rich breakfast bowl",i:["2 eggs","1 cup spinach","½ cup quinoa","Pumpkin seeds","Avocado","Lemon"],s:"Cook quinoa. Fry eggs. Layer with spinach, avocado, seeds."},l:{n:"Shrimp & mango salad",i:["120g cooked shrimp","1 mango diced","Mixed greens","Cucumber","Mint","Lime dressing"],s:"Toss all together with fresh lime juice and a drizzle of olive oil."},d:{n:"Salmon en papillote",i:["150g salmon","Zucchini","Cherry tomatoes","Lemon slices","Dill","Olive oil"],s:"Wrap everything in parchment. Bake 200°C 20 min."}},partner:["The bump is showing — acknowledge it warmly and often","She may need new clothes — offer to come shopping","Take a bump photo together this week","Ask about her birth preferences — it's not too early"],partnerFriend:"The bump is becoming real and visible. Acknowledge it. Compliment it. Take a photo together.",fun:["Baby now has eyebrows and lashes — all the drama accessories","Lanugo, soft downy hair, covers baby's whole body","Baby is practicing breathing movements already","The sex can now be seen on a good ultrasound scan"]},
+15:{fruit:"Apple",e:"🍎",size:"10cm",w:"70g",tri:"2nd",friend:"You're 15 weeks in! Baby is growing so fast now. You might start feeling the first flutter of movement soon — it feels like bubbles or popcorn popping. Keep watching.",body:"Baby can sense light through closed eyelids. Bones are hardening. Baby is very active — kicking, rolling, and flexing — though movements aren't yet strong enough to feel.",syms:["Possible round ligament pain","Increased appetite","Glowing skin for some","Heartburn beginning","Growing belly"],nuts:["Calcium","Phosphorus","Protein","Magnesium"],meals:{b:{n:"Calcium-boosted smoothie",i:["1 cup fortified oat milk","1 banana","2 tbsp almond butter","Chia seeds","Spinach","Honey"],s:"Blend all until smooth. Great calcium and protein in one glass."},l:{n:"Sardine toast with rocket",i:["2 slices rye bread","100g sardines in olive oil","Rocket","Lemon","Capers","Black pepper"],s:"Mash sardines slightly on toast. Top with rocket, capers, and lemon."},d:{n:"Prawn linguine with cherry tomatoes",i:["150g prawns","Linguine","Cherry tomatoes","Garlic","Chili flakes","Parsley","Olive oil"],s:"Cook pasta. Sauté garlic, tomatoes, prawns 4 min. Toss together."}},partner:["She may start feeling baby soon — it's magical","Create a pregnancy journal or scrapbook together","Research birthing classes in your area","Make sure she's sleeping comfortably — extra pillows help"],partnerFriend:"She might feel the first flutters of movement any day now — like tiny bubbles. When it happens, it's one of those moments.",fun:["Baby can make a fist and bring it to its mouth","Baby responds to light — shine a torch on the bump and they'll turn away","Your baby is practicing the sucking reflex constantly","Baby's legs are now longer than its arms for the first time"]},
+16:{fruit:"Avocado",e:"🥑",size:"11.6cm",w:"100g",tri:"2nd",friend:"100 grams! Baby just hit a milestone. And this is often when those first magical flutters appear — quickening. It might feel like butterflies, bubbles, or little fish swimming.",body:"Quickening (first movements) may begin this week. Baby can hear sounds from outside the womb. Eyes can make slow movements. The backbone and muscles are growing stronger.",syms:["Possible first movements felt","Backache","Heartburn","Swollen feet may start","Increased appetite"],nuts:["Iron","Calcium","Omega-3 DHA","Vitamin D"],meals:{b:{n:"Salmon & poached egg on rye",i:["2 poached eggs","40g smoked salmon","1 slice rye bread","Avocado","Lemon","Dill"],s:"Poach eggs. Toast rye. Mash avocado, top with salmon and eggs."},l:{n:"Quinoa & roasted veggie salad",i:["1 cup quinoa","Roasted sweet potato","Cherry tomatoes","Feta","Arugula","Balsamic"],s:"Roast veg 25 min. Toss all with quinoa and balsamic glaze."},d:{n:"Miso-glazed cod with edamame rice",i:["160g cod","1 tbsp white miso","Sesame oil","Brown rice","Edamame","Spring greens"],s:"Marinate cod in miso and sesame. Bake 18 min. Serve over rice with edamame."}},partner:["Baby can now hear your voice — talk to the bump, it matters","Put your hand on her belly and wait for the first kicks","She needs more calories now — keep healthy snacks stocked","Tell her she's beautiful — body changes can feel overwhelming"],partnerFriend:"Baby can hear you talking this week. Put your hand on her belly. Talk to the bump. It sounds silly but it isn't.",fun:["Baby can hear you talking, your heartbeat, and your digestion","Baby's eyes are formed but eyelids are still sealed","Baby is the length of an avocado — very fitting","The placenta is now the size of a frisbee"]},
+17:{fruit:"Turnip",e:"🥕",size:"13cm",w:"140g",tri:"2nd",friend:"You might feel proper kicks this week! Every kick is a tiny hello. Some feel them as early flutters, some as clear jabs. Trust what you feel — you know your body.",body:"Baby is putting on fat under the skin. Sweat glands are developing. Baby's movements are more purposeful. The umbilical cord is growing stronger and thicker.",syms:["Regular fetal movement","Stretch marks may appear","Heartburn & indigestion","Varicose veins possible","Vivid dreams"],nuts:["Vitamin E","Protein","Iron","Zinc"],meals:{b:{n:"Protein oatmeal with nuts",i:["1 cup rolled oats","1 tbsp almond butter","Banana","Walnuts","Hemp seeds","Oat milk"],s:"Cook oats in oat milk. Stir in almond butter. Top with banana, walnuts, hemp."},l:{n:"Tuna & avocado brown rice bowl",i:["120g canned tuna","½ avocado","Brown rice","Cucumber","Sesame seeds","Soy & lime dressing"],s:"Layer in bowl. Dress with soy, lime, and a few drops of sesame oil."},d:{n:"Salmon with roasted beetroot & goat cheese",i:["150g salmon","Roasted beets","Mixed greens","Goat cheese","Walnuts","Balsamic glaze"],s:"Bake salmon. Roast beets. Arrange salad with goat cheese and walnuts."}},partner:["You can probably feel kicks from outside now — share those moments","Help with lotion for stretch marks — it's a bonding ritual","She may be having vivid dreams — ask her about them","Start thinking about parental leave timing and finances"],partnerFriend:"Kicks may be strong enough to feel from the outside now. Put your hand there and wait. That moment of connection is something you'll both carry forever.",fun:["Baby's skeleton is changing from cartilage to bone this week","Brown fat is developing to help regulate temperature after birth","Baby's fingerprints are now complete and permanent","Baby can now be soothed by your voice — keep talking"]},
+18:{fruit:"Sweet potato",e:"🍠",size:"14.2cm",w:"190g",tri:"2nd",friend:"Halfway is just around the corner! You've built a little human from scratch in just 18 weeks. The anatomy scan is coming up — one of the most exciting appointments of the pregnancy.",body:"Baby yawns, hiccups, rolls, and kicks regularly. The nervous system is developing fast. Myelin (nerve insulation) begins forming. Baby can recognize your voice now.",syms:["Strong fetal movements","Lower back pain","Swollen ankles","Heartburn","Leg cramps at night"],nuts:["Calcium","Magnesium (cramps)","Iron","B vitamins"],meals:{b:{n:"Magnesium banana oat muffins",i:["2 ripe bananas","1 cup oats","2 eggs","Cinnamon","Dark chocolate chips","Almond milk"],s:"Mash bananas, mix with oats, eggs, cinnamon. Bake 180°C 20 min."},l:{n:"Salmon & roasted pepper wrap",i:["100g smoked salmon","Roasted bell peppers","Cream cheese","Spinach","Whole grain wrap","Dill"],s:"Spread cream cheese. Layer salmon, peppers, spinach. Roll up tightly."},d:{n:"Shrimp & vegetable stir-fry with rice",i:["150g shrimp","Broccoli","Snap peas","Bok choy","Ginger","Tamari","Brown rice"],s:"Stir-fry veg with ginger 3 min. Add shrimp, cook 3 min. Serve over rice."}},partner:["The anatomy scan at 18-20 weeks is a major milestone — don't miss it","Baby may be kicking hard enough to feel from outside now","Research hypnobirthing or birth preferences if she's interested","Help with leg cramps at night — magnesium and massage help"],partnerFriend:"The anatomy scan is just around the corner. It's the most detailed look at your baby yet. Clear your schedule and be there — fully there.",fun:["Baby has developed a unique sleep schedule already","Hiccups are regular now — a tiny rhythmic flutter you'll feel soon","Baby can recognize and be soothed by familiar voices","Your baby has mastered yawning — and it's as cute as it sounds"]},
+19:{fruit:"Mango",e:"🥭",size:"15.3cm",w:"240g",tri:"2nd",friend:"One week to the halfway mark! You're almost exactly halfway through this incredible journey. The anatomy scan is probably happening this week or next. Try to enjoy it — it's something special.",body:"Baby is covered in vernix, a protective waxy coating. Sensory development accelerates — brain areas for smell, taste, hearing, and sight are all developing this week.",syms:["Kicks and rolls","Hip discomfort","Heartburn","Difficulty sleeping","Hungry all the time"],nuts:["DHA (brain dev)","Iron","Protein","Vitamin C"],meals:{b:{n:"DHA-boosted chia pudding",i:["4 tbsp chia seeds","1.5 cups oat milk","Almond butter","Mango diced","Hemp seeds","Honey"],s:"Soak chia overnight. Top with mango, almond butter, and hemp seeds."},l:{n:"Tuna & pasta salad with veg",i:["120g tuna","Whole grain pasta","Cherry tomatoes","Cucumber","Parsley","Lemon-olive oil dressing"],s:"Cook pasta. Mix all ingredients. Dress and refrigerate before serving."},d:{n:"Baked trout with roasted veg & quinoa",i:["150g rainbow trout","Mixed root veg","Quinoa","Lemon-herb butter","Thyme"],s:"Roast veg and trout together. Cook quinoa. Serve with herb butter."}},partner:["The anatomy scan shows your baby in incredible detail — prepare to cry happy tears","You may find out the sex this week — discuss beforehand if you want to know","Start setting up a registry or researching what you'll need","Help make the home sleep-friendly for her growing bump"],partnerFriend:"Almost at the halfway point. The anatomy scan is one of the most beautiful appointments of the whole pregnancy. Be present for every second of it.",fun:["Vernix, the white waxy coating, protects baby's skin in the womb","Baby is developing preferences already — for sounds, movement, position","The senses of taste and smell are fully active in the womb","Baby's kicks can now be seen from outside — put your hand there"]},
+20:{fruit:"Banana",e:"🍌",size:"25cm",w:"300g",tri:"2nd",friend:"Halfway!! You're 20 weeks in. Take a moment — actually take it. Half of this journey is done. Baby is now measured head to toe. The kicks are real, the love is real. You've got this.",body:"Halfway point! Anatomy scan typically happens this week. Baby is measured head to toe now. You may feel strong kicks. Uterus has reached your belly button.",syms:["Strong kicks","Round ligament pain","Backache","Swollen feet","Heartburn","Shortness of breath"],nuts:["Iron","Calcium","Vitamin D","Magnesium"],meals:{b:{n:"Iron spinach & egg breakfast",i:["2 eggs","1 cup spinach","Mushrooms","Feta","Olive oil","Whole grain toast"],s:"Sauté mushrooms, wilt spinach, scramble eggs in. Top with feta on toast."},l:{n:"Shrimp & avocado grain bowl",i:["120g cooked shrimp","½ cup farro","½ avocado","Corn","Cucumber","Lime-cilantro dressing"],s:"Cook farro. Arrange toppings. Dress with lime juice and cilantro."},d:{n:"Salmon coconut curry",i:["150g salmon","1 can coconut milk","Red curry paste","Broccoli","Bell pepper","Brown rice"],s:"Sauté curry paste, add coconut milk, add salmon and veg. Simmer 10 min."}},partner:["The anatomy scan is the biggest ultrasound — be there fully","You can feel kicks from outside now — this is your bonding moment","Halfway — mark this milestone with something meaningful","Start the nursery setup together"],partnerFriend:"HALFWAY! Put your hand on her belly — you can probably feel kicks from outside now. That first moment is something you won't forget.",fun:["Baby can now hear your voice clearly — keep talking and singing","The anatomy scan checks every organ in detail","Baby is yawning, kicking, possibly sucking their thumb","At the halfway mark, baby is 25cm from head to toe"]},
+21:{fruit:"Carrot",e:"🥕",size:"26.7cm",w:"360g",tri:"2nd",friend:"Past halfway! The bump is getting very real now. You might start feeling Braxton Hicks soon — practice contractions. They're harmless, just your uterus warming up.",body:"Baby's bone marrow is producing blood cells. Eyebrows and eyelids are more defined. Baby can swallow and taste amniotic fluid. Movements are frequent and varied.",syms:["Regular strong kicks","Heartburn","Backache","Shortness of breath","Braxton Hicks may start"],nuts:["Iron","Calcium","Protein","Fiber"],meals:{b:{n:"High-fiber overnight oats",i:["½ cup oats","1 cup oat milk","1 tbsp chia seeds","Prunes","Almond butter","Cinnamon"],s:"Mix oats, milk, chia overnight. Top with prunes and almond butter."},l:{n:"Cod tacos with slaw",i:["150g cod","Corn tortillas","Cabbage slaw","Avocado","Lime","Coriander","Greek yogurt"],s:"Pan-fry cod. Make slaw. Assemble tacos with avocado and yogurt."},d:{n:"Salmon & lentil dhal",i:["150g salmon","1 cup red lentils","Coconut milk","Turmeric","Cumin","Spinach","Ginger"],s:"Cook lentils with spices and coconut milk. Bake salmon. Serve together."}},partner:["Braxton Hicks can be alarming — reassure her they're normal","Baby recognizes both your voices now — talk to the bump","Plan a babymoon if you'd like — this is a great time","Keep helping with physical tasks — her back will thank you"],partnerFriend:"Baby recognizes both your voices now. Talk to the bump. It sounds silly but it isn't.",fun:["Baby's eyebrows are fully formed and very expressive","Baby is swallowing about a pint of amniotic fluid per day","The proportions are starting to look like a newborn","Baby's kicks have a personality — some gentle, some proper punches"]},
+22:{fruit:"Papaya",e:"🍈",size:"27.8cm",w:"430g",tri:"2nd",friend:"Baby weighs nearly half a kilo now! If you're not sleeping well — that's normal. Experiment with pillows and positions, and give yourself grace. You're doing so well.",body:"Baby's senses are developing rapidly — can now sense touch through the amniotic fluid. Eyes are formed but pupils can't yet react to light. Brain growth is accelerating.",syms:["Strong movements","Backache","Heartburn","Trouble sleeping","Varicose veins"],nuts:["Omega-3 DHA","Iron","Magnesium","Vitamin B12"],meals:{b:{n:"Smoked salmon scrambled eggs",i:["2 eggs","40g smoked salmon","Chives","1 tbsp crème fraîche","Whole grain toast","Dill"],s:"Gently scramble eggs with crème fraîche. Add salmon off heat. Serve on toast."},l:{n:"Warm quinoa & roasted veg bowl",i:["1 cup quinoa","Roasted sweet potato","Chickpeas","Spinach","Tahini-lemon dressing","Pumpkin seeds"],s:"Roast veg. Cook quinoa. Toss with spinach and tahini. Top with seeds."},d:{n:"Prawn & vegetable coconut noodles",i:["150g prawns","Rice noodles","Bok choy","Broccoli","Coconut milk","Lemongrass","Ginger"],s:"Simmer coconut milk with lemongrass and ginger. Add veg and prawns. Serve over noodles."}},partner:["Sleep is becoming difficult — invest in a pregnancy pillow","Her appetite is bigger — keep healthy snacks available","Start researching pediatricians if relevant","Tell her about the baby you've been imagining"],partnerFriend:"Sleep is getting harder for her. A pregnancy pillow is genuinely life-changing. Get one if you haven't already.",fun:["Baby's grip is strong enough to squeeze the umbilical cord","Baby's brain is growing rapidly — almost doubling in weight this trimester","Fingernails have grown to the tips of the fingers","Baby's skin is red and wrinkled — they'll fill out soon with fat"]},
+23:{fruit:"Grapefruit",e:"🍊",size:"28.9cm",w:"500g",tri:"2nd",friend:"Half a kilo! Baby has officially crossed the 500g mark. You're in such a sweet spot of the pregnancy — big enough to feel real, not yet so big it's uncomfortable. Soak it up.",body:"Baby's lungs develop rapidly — beginning to produce surfactant needed for breathing at birth. Baby can hear external sounds clearly. Rapid weight gain begins.",syms:["Frequent baby movements","Backache","Leg cramps at night","Stretch marks increasing","Snoring may start"],nuts:["Protein","Calcium","Magnesium","Iron"],meals:{b:{n:"Protein Greek yogurt bowl",i:["1 cup Greek yogurt","Walnuts","Mixed berries","Hemp seeds","Granola","Honey"],s:"Layer, top, and eat. Simple, high-protein, calcium-rich."},l:{n:"Salmon & farro salad",i:["100g smoked salmon","½ cup farro","Cucumber","Dill","Capers","Lemon-cream dressing"],s:"Cook farro. Mix with salmon, cucumber, capers. Dress with lemon cream."},d:{n:"Baked sea bass with roasted fennel",i:["160g sea bass","Fennel bulb","Cherry tomatoes","Capers","Olive oil"],s:"Roast fennel and tomatoes. Place sea bass on top. Bake 200°C 20 min."}},partner:["Baby can hear music from outside — play your favourite songs together","Help with leg cramps at night — massage and magnesium","Her back is under real pressure — back massages are the best gift","Start thinking about birth plan preferences together"],partnerFriend:"Baby can hear music now. Play something you love near her belly. It sounds like a small thing — it isn't.",fun:["Baby's lungs are developing rapidly but not ready for air yet","Baby's face is fully formed — recognizable as your baby","A baby born at 23 weeks can survive with intensive medical support","Baby's hearing is sharp enough to recognize songs played now"]},
+24:{fruit:"Corn",e:"🌽",size:"30cm",w:"600g",tri:"2nd",friend:"Week 24 is the viability milestone — baby could now survive outside the womb with medical support. That's a real, important moment. Take a deep breath.",body:"Viability milestone! Baby could survive outside the womb with intensive medical care. Lungs developing rapidly. Baby responds to familiar sounds and voices.",syms:["Strong kicks","Braxton Hicks","Swelling (feet/ankles)","Heartburn","Backache","Fatigue"],nuts:["Iron","Calcium","DHA","Protein"],meals:{b:{n:"DHA oat pancakes with salmon",i:["1 cup oat flour","1 egg","Oat milk","40g smoked salmon","Cream cheese","Dill"],s:"Make pancakes. Top with cream cheese, smoked salmon, and dill."},l:{n:"Tuna & lentil protein bowl",i:["120g tuna","1 cup green lentils","Roasted peppers","Spinach","Lemon dressing","Feta"],s:"Cook lentils. Toss with tuna, peppers, spinach, feta. Dress with lemon."},d:{n:"Shrimp & broccoli stir-fry",i:["150g shrimp","Broccoli","Snap peas","Ginger","Garlic","Tamari","Sesame oil","Brown rice"],s:"Stir-fry veg with ginger and garlic. Add shrimp. Toss with tamari. Serve over rice."}},partner:["Week 24 is the viability milestone — acknowledge how significant that is","Start the birth plan conversation in earnest","Visit the birth centre or hospital together","Research cord blood banking and other birth decisions"],partnerFriend:"Week 24 is the viability milestone — baby's survival odds rise significantly from here. Take a moment together to acknowledge how far you've come.",fun:["Viability week — baby's survival odds rise significantly from here","Baby now has a startle reflex and will jump at loud sounds","Baby's face is complete — all features are in place","Baby sleeps 12-14 hours a day — you'll notice the quiet periods"]},
+25:{fruit:"Rutabaga",e:"🥕",size:"34.6cm",w:"660g",tri:"2nd",friend:"Baby is filling out nicely — getting chubbier. That baby fat is what makes newborns so irresistibly squeezable. You're on the homeward stretch of trimester 2!",body:"Baby is gaining weight rapidly — fat deposits forming under skin. Nostrils begin to open. Baby is very active. Capillaries are forming under translucent skin.",syms:["Frequent strong kicks","Symphysis pubis pain","Heartburn","Difficulty sleeping","Swollen hands"],nuts:["Vitamin C","Calcium","Iron","Protein"],meals:{b:{n:"Vitamin C citrus smoothie",i:["1 orange","1 cup strawberries","Banana","Greek yogurt","Chia seeds","Oat milk"],s:"Blend all until smooth. Vitamin C boosts iron absorption significantly."},l:{n:"Salmon & roasted tomato pasta",i:["100g salmon","Whole grain pasta","Cherry tomatoes","Garlic","Basil","Olive oil","Parmesan"],s:"Roast tomatoes with garlic. Cook pasta. Toss with flaked salmon and basil."},d:{n:"Prawn & spinach risotto",i:["150g prawns","Arborio rice","White wine","Spinach","Parmesan","Veggie broth","Garlic"],s:"Classic risotto method. Add prawns in last 4 min. Wilt spinach in at end."}},partner:["Symphysis pubis pain is real and can be debilitating — be understanding","Help with tasks that require standing for long periods","Plan the hospital bag together — it makes it feel manageable","Remind her she's in the home stretch of trimester 2"],partnerFriend:"She may be feeling more aches and pains now. Offer to help with physical tasks without being asked.",fun:["Baby's nostrils are opening — practicing sniffing amniotic fluid!","Baby's hands are fully functional — they grab the umbilical cord","Your baby is starting to look like a newborn","Brain cells are forming at an incredible rate"]},
+26:{fruit:"Lettuce",e:"🥬",size:"35.6cm",w:"760g",tri:"2nd",friend:"Three quarters of the way through your second trimester. Your uterus is at belly button height and growing upward. You've done so much of this already. Keep going.",body:"Eyes begin to open partially. Baby responds to light and sound. Brain wave activity resembles a newborn's. Antibodies are passing from mother to baby.",syms:["Kicks and jabs","Braxton Hicks","Shortness of breath","Pelvic pressure","Insomnia"],nuts:["Vitamin D","Calcium","Iron","Omega-3"],meals:{b:{n:"Fortified smoothie bowl",i:["1 cup fortified oat milk","Banana","Spinach","Flaxseed","Granola","Berries","Almond butter"],s:"Blend milk, banana, spinach, flax. Pour in bowl. Top with granola and berries."},l:{n:"Cod & sweet potato fishcakes",i:["160g cod steamed & flaked","1 sweet potato mashed","Spring greens","Lemon","Herbs","Breadcrumbs"],s:"Mix cod and potato. Shape into cakes. Pan-fry until golden on each side."},d:{n:"Tuna & white bean pasta",i:["120g tuna","Whole grain pasta","White beans","Cherry tomatoes","Capers","Lemon","Olive oil","Parsley"],s:"Cook pasta. Toss with all other ingredients. Drizzle olive oil and serve."}},partner:["Baby's eyes are opening — shine a light on her belly","Visit the birth centre together if you haven't yet","Prep some freezer meals together for the postpartum period","Help her practice any breathing or relaxation techniques"],partnerFriend:"Baby's eyes are opening this week. Shine a torch gently on her belly — they can sense it. It's one of those tiny magic moments.",fun:["Baby can now blink and partially open their eyes","Baby's brain activity resembles a newborn's during active sleep","Antibodies from you are passing to baby through the placenta","Baby can recognize your laugh — they feel it through the amniotic fluid"]},
+27:{fruit:"Cauliflower",e:"🥦",size:"36.6cm",w:"875g",tri:"2nd",friend:"Last week of the second trimester! You're almost into the third. Third trimester brings its own challenges but also the real countdown to meeting your baby. You're so close.",body:"Last week of the second trimester. Baby's brain is making connections rapidly. Baby is practicing breathing. Sleep cycles are well established. Baby responds to music.",syms:["Braxton Hicks","Heartburn","Backache","Fatigue","Restless legs"],nuts:["Iron","Protein","Magnesium","Calcium"],meals:{b:{n:"Magnesium banana smoothie",i:["1 banana","Spinach","Oat milk","Almond butter","Pumpkin seeds","Cinnamon"],s:"Blend all. Magnesium, potassium, and iron help with restless legs."},l:{n:"Smoked salmon & lentil salad",i:["80g smoked salmon","1 cup puy lentils","Roasted beets","Goat cheese","Arugula","Walnut-balsamic dressing"],s:"Toss lentils with beets and arugula. Top with salmon and goat cheese."},d:{n:"Baked salmon with fennel & potato gratin",i:["150g salmon","Fennel","Potatoes","Cream","Parmesan","Thyme","Garlic"],s:"Layer potato and fennel gratin. Bake 40 min. Add salmon for last 18 min."}},partner:["She's about to enter the third trimester — acknowledge how hard she's worked","Surprise her with a massage booking or relaxing evening","Help with a freezer meal prep day this weekend","Remind her that you're in this together"],partnerFriend:"Last week of the second trimester. She's worked incredibly hard to get here. Tell her that. Mean it.",fun:["Baby has a favourite sleeping position already","Baby's brain is now capable of dreaming during REM sleep","Baby can be startled by sudden loud noises from outside","By week 27, baby has survived entirely on what you've eaten — incredible"]},
+28:{fruit:"Eggplant",e:"🍆",size:"38cm",w:"1kg",tri:"3rd",friend:"Welcome to the third trimester! You made it here. This last stretch is demanding on your body — you're basically a superhero. Baby is over a kilo and growing fast. Deep breath. Let's go.",body:"Third trimester begins. Baby's eyes can now open fully. Brain development accelerates dramatically. Braxton Hicks become more frequent. Breathlessness as the uterus rises.",syms:["Breathlessness","Braxton Hicks","Insomnia","Back pain","Frequent urination","Heartburn"],nuts:["Protein","DHA (brain)","Calcium","Iron"],meals:{b:{n:"Omega-3 chia pudding",i:["4 tbsp chia seeds","1.5 cups oat milk","Almond butter","Banana","Hemp seeds","Blueberries"],s:"Soak chia overnight. Top with banana, hemp, almond butter, and berries."},l:{n:"Sardine & roasted veg flatbread",i:["1 grain flatbread","100g sardines","Roasted peppers","Arugula","Capers","Lemon"],s:"Top flatbread with sardines, peppers, arugula, capers. Finish with lemon."},d:{n:"Sea bass with white beans & kale",i:["160g sea bass","1 can white beans","2 cups kale","Garlic","Olive oil","Lemon zest"],s:"Bake sea bass 18 min. Sauté garlic, add beans and kale. Serve together."}},partner:["The third trimester is the hardest on her body — step up support","Help her sleep: extra pillows, cool room, side sleeping support","Attend antenatal classes together — genuinely useful","Make freezer meals on weekends — postpartum you will be so grateful"],partnerFriend:"Third trimester. From here things get real fast. She's tired in a deep bone way. This is when practical help matters most — do things without being asked.",fun:["Baby's eyes can now open and react to light","Brain connections are forming at an astonishing rate","Baby is in REM sleep — likely dreaming","Baby now weighs about the same as a butternut squash"]},
+29:{fruit:"Butternut squash",e:"🎃",size:"38.6cm",w:"1.15kg",tri:"3rd",friend:"Week 29 — you're well into the final stretch. Sleeping is getting harder and the kicks are stronger. It's all normal. Rest whenever you can. Every rest counts now.",body:"Baby is gaining about 200g per week. Muscles and lungs are maturing. Baby may be settling into a head-down position. Your uterus is about 10cm above your belly button.",syms:["Strong baby movements","Difficulty sleeping","Heartburn","Swelling","Shortness of breath","Hemorrhoids possible"],nuts:["Calcium","Iron","Protein","Fiber"],meals:{b:{n:"Fiber-boost berry oatmeal",i:["1 cup oats","Oat milk","Prunes","Mixed berries","Flaxseed","Cinnamon","Honey"],s:"Cook oats. Stir in flaxseed. Top with berries and prunes for fiber."},l:{n:"Salmon & avocado rice paper rolls",i:["100g smoked salmon","½ avocado","Rice paper wraps","Cucumber","Carrot","Mint","Sweet chili sauce"],s:"Soak rice paper. Roll with salmon, avocado, veg, and mint. Serve with sauce."},d:{n:"Prawn & sweet potato curry",i:["150g prawns","1 sweet potato","Coconut milk","Red curry paste","Lime leaves","Jasmine rice","Coriander"],s:"Simmer curry paste with coconut milk. Add sweet potato and prawns. Serve over rice."}},partner:["Help set up a comfortable sleeping area with extra pillows","Start hospital bag packing — don't wait until week 38","Take over all heavy lifting and bending tasks entirely","Learn the signs of preterm labor just in case"],partnerFriend:"Sleep is getting really hard for her now. Help her set up a proper pillow arrangement. It sounds small — it makes a real difference.",fun:["Baby has developed a fully working immune system","Baby's skull is still soft and flexible — designed for birth","Your baby can cry inside the womb but makes no sound","Baby is getting chubbier every day — storing energy for birth"]},
+30:{fruit:"Cabbage",e:"🥬",size:"39.9cm",w:"1.3kg",tri:"3rd",friend:"Ten weeks to go! The countdown is real now. You might be feeling excited and terrified in equal measure. Both are completely valid. Keep taking it one day at a time.",body:"Baby's brain is developing distinctive wrinkles and folds. Red blood cell production is in full swing in the bone marrow. Baby is doing lots of practice breathing movements.",syms:["Pelvic pressure","Difficulty walking","Fatigue","Braxton Hicks","Carpal tunnel possible","Back pain"],nuts:["DHA","Vitamin K","Iron","Calcium"],meals:{b:{n:"Vitamin K kale & egg frittata",i:["4 eggs","2 cups kale","Cherry tomatoes","Feta","Garlic","Olive oil"],s:"Sauté kale and garlic. Add tomatoes. Whisk in eggs. Bake 180°C 20 min."},l:{n:"Tuna & kale Caesar-style salad",i:["120g tuna","Kale","Parmesan","Croutons","Caesar dressing","Lemon"],s:"Massage kale with dressing. Top with tuna, croutons, and parmesan."},d:{n:"Salmon with roasted root veg",i:["150g salmon","Parsnips","Carrots","Beets","Thyme","Honey-balsamic glaze"],s:"Roast veg with honey and balsamic. Add salmon for final 18 min."}},partner:["Her walking is becoming uncomfortable — be patient","Start finalizing the birth plan with her input","Consider a pregnancy massage as a gift","Help her stay gently active — walks and swimming are great"],partnerFriend:"Ten weeks to go. It's starting to feel very real. Check in on how she's feeling about the birth — not just logistically but emotionally.",fun:["Baby's brain has grown from smooth to deeply wrinkled — more processing power!","Baby can now recognize the song you've been playing throughout pregnancy","Lanugo is beginning to disappear","Baby's nails have grown to the tips of the fingers"]},
+31:{fruit:"Coconut",e:"🥥",size:"41.1cm",w:"1.5kg",tri:"3rd",friend:"Week 31 — you're doing SO well. The discomfort is real and valid. The insomnia, the heartburn, the kicks at 3am. Every bit of it means your baby is growing. Hang in there.",body:"Baby's lungs are almost mature. Brain and nervous system are completing development. Baby is getting very cramped — movements may feel different, more rolling than kicking.",syms:["Strong rolling movements","Heartburn","Insomnia","Pelvic pressure","Frequent urination","Nesting instinct"],nuts:["Protein","Calcium","Iron","Vitamin C"],meals:{b:{n:"Vitamin C immune smoothie",i:["Kiwi","Mango","Orange","Greek yogurt","Chia seeds","Oat milk"],s:"Blend all. Vitamin C boosts immune function and iron absorption."},l:{n:"Sardine & egg salad sandwich",i:["100g sardines","2 boiled eggs","Baby spinach","Dijon mustard","Whole grain bread","Capers","Lemon"],s:"Mix sardines with mustard and capers. Layer with eggs and spinach on bread."},d:{n:"Cod & lentil coconut bowl",i:["160g cod","1 cup red lentils","Coconut milk","Turmeric","Cumin","Spinach","Brown rice"],s:"Cook lentils in coconut milk with spices. Bake cod. Wilt spinach through lentils."}},partner:["The nesting instinct is strong — help with baby-proofing and setup","Attend any remaining prenatal appointments — the end is near","Take over laundry, cooking, and heavy chores entirely","Learn infant CPR together — it's calming to feel prepared"],partnerFriend:"The nesting instinct may be kicking in hard. Channel it together — set up the nursery, organise the house.",fun:["Baby's lungs are almost fully mature","Baby has a fully functioning immune system now","Baby's vision is limited but they can see patterns and contrast","Baby is gaining about 250g per week now"]},
+32:{fruit:"Jicama",e:"🌰",size:"42.4cm",w:"1.7kg",tri:"3rd",friend:"Baby is likely head-down by now — getting into position. You might feel more pressure low down and less kicking up by the ribs. The end is really in sight.",body:"Baby is likely in the head-down position. Toenails are complete. Baby's skin is smoothing out as fat fills in. Baby is practicing sucking and swallowing constantly.",syms:["Pelvic pressure","Back pain","Braxton Hicks","Insomnia","Shortness of breath","Hip pain"],nuts:["Vitamin D","Calcium","Iron","Omega-3"],meals:{b:{n:"Calcium-rich tahini smoothie",i:["1 cup fortified oat milk","2 tbsp tahini","Banana","Almond butter","Chia seeds","Kale"],s:"Blend all. Tahini and fortified milk are excellent calcium sources."},l:{n:"Warm lentil & salmon bowl",i:["100g smoked salmon","1 cup puy lentils","Roasted carrots","Spinach","Tahini dressing","Pumpkin seeds"],s:"Cook lentils. Roast carrots. Arrange bowl with salmon. Drizzle tahini."},d:{n:"Tuna & tomato baked pasta",i:["120g tuna","Whole grain pasta","Passata","Garlic","Capers","Olives","Parmesan"],s:"Make tomato sauce with garlic. Add tuna, capers, olives. Toss with pasta."}},partner:["Baby is probably head-down — a real milestone","Hospital bag should definitely be packed now","Research what happens during labor so you're not caught off guard","Practice your supportive role — breathing, massage, encouragement"],partnerFriend:"Baby is head-down and getting ready. Pack the hospital bag together. Not next week — now.",fun:["Baby's toenails are fully grown","Baby's skull bones are still in separate pieces — they fuse after birth","Baby can recognize your face if you could show it to them","Baby's body is almost fully formed — just growing and maturing now"]},
+33:{fruit:"Pineapple",e:"🍍",size:"43.7cm",w:"1.9kg",tri:"3rd",friend:"33 weeks! Baby's bones are hardening except the skull. You might feel more pressure and find it harder to move. Rest. You earn it every single day.",body:"Bones are hardening except the skull which remains flexible for birth. Baby can detect light through closed eyelids. Rapid brain development continues. Baby is very cramped now.",syms:["Difficulty moving","Pelvic girdle pain","Heartburn","Insomnia","Braxton Hicks","Ankle swelling"],nuts:["Calcium","Vitamin D","Magnesium","Protein"],meals:{b:{n:"Bone-strength breakfast bowl",i:["Greek yogurt","Fortified granola","Dried figs","Walnuts","Hemp seeds","Honey"],s:"Layer yogurt, granola. Top with figs, walnuts, hemp."},l:{n:"Baked salmon & sweet potato frittata",i:["3 eggs","100g salmon cooked","1 sweet potato mashed","Spinach","Feta","Olive oil"],s:"Mix eggs with sweet potato. Add salmon and spinach. Bake 180°C 25 min."},d:{n:"Shrimp & asparagus risotto",i:["150g shrimp","Arborio rice","Asparagus","White wine","Veggie broth","Parmesan","Garlic"],s:"Classic risotto method. Add shrimp and asparagus in the last 5 minutes."}},partner:["Her mobility is genuinely limited now — take over all physical tasks","Be very patient with sleep disturbances","Research newborn care basics: bathing, feeding, swaddling","Plan who will be at the birth and coordinate any visitors"],partnerFriend:"She's physically limited now in ways that can feel frustrating for her. Take over without being asked. Don't comment on how she's moving — just help.",fun:["Baby's skull bones are still in separate pieces — they fuse after birth","Baby produces its own antibodies for the first time this week","Baby's brain is processing sensory information fully","If born this week, baby would have a very strong chance of survival"]},
+34:{fruit:"Cantaloupe",e:"🍈",size:"45cm",w:"2.1kg",tri:"3rd",friend:"34 weeks! Baby's nervous system and lungs are nearly fully developed. You might be feeling the weight — literally and emotionally. The end is near. Let yourself feel proud.",body:"Lungs and nervous system are nearly fully mature. Baby has coordinated blinking reflexes. Most babies are head-down by now. The vernix layer is thickening to protect skin.",syms:["Pelvic pressure","Difficulty sleeping","Braxton Hicks","Heartburn","Fatigue","Swelling"],nuts:["Protein","Iron","Calcium","Fiber"],meals:{b:{n:"Iron-rich prune & oat porridge",i:["1 cup oats","Oat milk","6 prunes","Flaxseed","Cinnamon","Almond butter"],s:"Cook oats. Stir in prunes and flaxseed. Top with almond butter."},l:{n:"Tuna-stuffed avocado",i:["1 large avocado","120g canned tuna","Lemon juice","Capers","Dill","Cherry tomatoes"],s:"Halve avocado. Mix tuna with lemon, capers, and dill. Fill avocado halves."},d:{n:"Salmon with white bean & roasted garlic mash",i:["150g salmon","1 can white beans","Roasted garlic","Sage","Lemon","Olive oil"],s:"Roast garlic. Mash beans with roasted garlic and sage. Bake salmon 18 min."}},partner:["Nerves about labor are real — talk about fears openly and calmly","Finalize the birth plan and keep a copy in the hospital bag","Practice the route to the hospital","Tell her what you love about watching her grow this baby"],partnerFriend:"Six weeks to go. Nerves are completely normal — for both of you. Talk about them.",fun:["Baby's immune system is now receiving massive antibody transfers","Baby can coordinate breathing, sucking, and swallowing","A chubby newborn face is forming as fat fills in","If born now, most babies need minimal to no NICU care"]},
+35:{fruit:"Honeydew",e:"🍈",size:"46.2cm",w:"2.4kg",tri:"3rd",friend:"Five weeks to go — or maybe less! Every single day from here, baby is getting more ready. The hardest part physically is here, but so is the most excitement. You're almost there.",body:"Baby is nearly fully developed. Most organ systems are mature. Baby may 'drop' into the pelvis. Braxton Hicks are more intense. The final weight gain push is happening.",syms:["Baby dropping","Easier breathing if baby drops","More pelvic pressure","Intense Braxton Hicks","Nesting instinct surges","Emotional"],nuts:["Vitamin K","Iron","Protein","DHA"],meals:{b:{n:"Vitamin K green smoothie",i:["Kale","Spinach","Banana","Almond milk","Chia seeds","Almond butter","Honey"],s:"Blend all. Vitamin K is important for blood clotting in your newborn."},l:{n:"Smoked salmon sushi bowl",i:["Sushi rice","80g smoked salmon","½ avocado","Cucumber","Sesame seeds","Nori","Soy sauce"],s:"Cook sushi rice. Arrange toppings. Drizzle soy and sesame."},d:{n:"Sea bass with lemon-caper butter & greens",i:["160g sea bass","Capers","Butter","Lemon","Green beans","Peas","New potatoes"],s:"Pan-sear sea bass. Make caper-lemon butter. Serve with potatoes and green veg."}},partner:["Hospital bag should be in the car now","Practice timing contractions — there are great apps for this","Make sure all freezer meals are done","Tell her you're ready, you're excited, and you can handle whatever comes"],partnerFriend:"Five weeks to go. She might be feeling very ready, very nervous, or both at once. Just be steady. That's what she needs from you right now.",fun:["Baby's kidneys are fully developed","Baby is shedding the vernix coating into the amniotic fluid","Most babies have a full head of hair by now","Baby is doing 'practice labor' right along with you during Braxton Hicks"]},
+36:{fruit:"Honeydew melon",e:"🍈",size:"47.4cm",w:"2.7kg",tri:"3rd",friend:"Almost there! Baby is considered early term at week 36. Everything is nearly ready. Your body might be giving you all the signals — nesting, pressure, lightning. The last lap is here.",body:"Baby is early term. Lungs nearly fully mature. Baby may be deeply engaged in the pelvis. Braxton Hicks are more intense. Baby is shedding vernix into the amniotic fluid.",syms:["Pelvic pressure","Back pain","Nesting instinct","Cervix changes","Fatigue","Emotional"],nuts:["Protein","Iron","Vitamin K","Healthy fats"],meals:{b:{n:"Protein egg & salmon muffins",i:["4 eggs","60g smoked salmon","Spinach","Cherry tomatoes","Feta","Olive oil"],s:"Whisk eggs. Mix in all. Bake in muffin tin 180°C 20 min."},l:{n:"Miso salmon & edamame rice bowl",i:["100g salmon","Miso paste","Brown rice","Edamame","Sesame oil","Sesame seeds"],s:"Marinate salmon in miso. Pan-fry. Serve over rice with edamame."},d:{n:"Shrimp stir-fry with soba",i:["150g shrimp","Soba noodles","Bok choy","Broccoli","Ginger","Tamari","Sesame oil"],s:"Cook soba. Stir-fry shrimp and veg with ginger and tamari. Toss together."}},partner:["Pack the hospital bag together — it really reduces anxiety","Learn the signs of labor now, not later","Discuss birth preferences: music, who's in the room, cord cutting","Stock the fridge and freezer — postpartum needs easy meals"],partnerFriend:"You are SO close. Know the route to the hospital. Keep your phone charged. Stay close.",fun:["Baby is shedding the vernix coating this week","Sucking reflex is fully mature and ready for feeding","Most babies have a full head of hair by now","Baby is head-down and ready to go"]},
+37:{fruit:"Winter melon",e:"🍈",size:"48.6cm",w:"2.95kg",tri:"3rd",friend:"Week 37 — full term! Baby is ready to be born at any point now. Everything is mature. You might be feeling very ready yourself — and that's completely okay. It's almost time.",body:"Full term! Baby's lungs are mature. All systems are ready for birth. Baby may be engaged in the pelvis. You may notice a 'bloody show' or mucus plug changes.",syms:["Possible bloody show","Mucus plug changes","Increased Braxton Hicks","Pelvic pressure","Nesting","Emotional"],nuts:["Iron","Protein","Vitamin C","Healthy fats"],meals:{b:{n:"High-iron breakfast plate",i:["2 eggs","Smoked salmon","Wilted spinach","Whole grain toast","Avocado","Lemon"],s:"Scramble eggs. Wilt spinach. Plate with salmon and avocado on toast."},l:{n:"Salmon & roasted red pepper salad",i:["100g salmon","Roasted peppers","Mixed greens","Pine nuts","Feta","Balsamic glaze"],s:"Flake salmon over greens with peppers and feta. Drizzle balsamic."},d:{n:"Baked cod with pea & mint risotto",i:["160g cod","Arborio rice","Frozen peas","Fresh mint","Parmesan","Veggie broth","Butter"],s:"Make risotto with peas. Add mint at end. Bake cod alongside. Serve together."}},partner:["Baby could come any day — stay close and available","Run through the birth plan one more time","Charge your phone, know the route, know who to call","Tell her she's the strongest person you know — mean it"],partnerFriend:"Baby is full term. Any day now. Stay close. Keep your phone charged. And tell her every day how incredible she is.",fun:["Baby is full term — ready for the world","Baby practices breathing thousands of times per day","Fingernails are long enough to need clipping after birth","Your baby knows your voice, your smell, your heartbeat already"]},
+38:{fruit:"Leek",e:"🌿",size:"49.8cm",w:"3.1kg",tri:"3rd",friend:"Any day now! The anticipation is wild. Try to rest, do things you enjoy, and trust your body. It knows what to do. You've prepared for this. You're more ready than you think.",body:"Baby is nearly fully ready for birth. Organs are fully developed. Brain and nervous system are actively developing. Cervix may be ripening. Labor can begin at any time.",syms:["Pre-labor signs","Mucus plug discharge","Back labor possible","Strong Braxton Hicks","Overwhelming nesting","Restlessness"],nuts:["Energy foods","Iron","Protein","Easily digestible carbs"],meals:{b:{n:"Energy oatmeal with dates",i:["1 cup oats","Oat milk","Medjool dates","Almond butter","Banana","Cinnamon","Hemp seeds"],s:"Cook oats. Stir in dates. Top with banana and almond butter."},l:{n:"Easy tuna pasta salad",i:["120g tuna","Whole grain pasta","Cherry tomatoes","Cucumber","Parsley","Lemon-olive oil dressing"],s:"Cook pasta, cool. Toss everything together."},d:{n:"Simple salmon & sweet potato tray bake",i:["150g salmon","2 sweet potatoes","Broccoli","Olive oil","Lemon","Garlic"],s:"Toss everything in olive oil and lemon. Roast all together 25 min."}},partner:["Keep your phone charged and on loud at all times","Have a go-bag ready for yourself","Be calm, grounded, and reassuring","Don't go too far from home at this point"],partnerFriend:"You're in the waiting game now. Keep your phone on. Don't make plans far from home. Be calm — she'll take her cues from your energy.",fun:["Studies suggest dates in late pregnancy may support natural labor onset","Baby's digestive system is ready but hasn't processed real food yet","Baby is shedding the last of the lanugo","At birth, baby will recognize your face within hours"]},
+39:{fruit:"Mini watermelon",e:"🍉",size:"50.7cm",w:"3.3kg",tri:"3rd",friend:"Week 39! Any. Day. Now. Your body and baby are fully ready. If labor starts, you're ready. If it doesn't, you're still ready. Trust the process. You've done everything right.",body:"Baby is full term and ready for birth. Baby's head is likely fully engaged. Lungs are fully mature. All systems are go. Your body is actively preparing for labor.",syms:["Early labor signs","Cervical changes","Pelvic pressure","Loose bowels possible","Emotional","Restlessness"],nuts:["Energy foods","Iron","Protein","Light easy meals"],meals:{b:{n:"Easy fruit & yogurt bowl",i:["Greek yogurt","Banana","Honey","Granola","Hemp seeds"],s:"Simple and easy to eat — nausea before labor is common. Keep it light."},l:{n:"Smoked salmon & cucumber rice cakes",i:["Rice cakes","Smoked salmon","Cream cheese","Cucumber","Dill","Lemon"],s:"Top rice cakes simply. Light, easy, no prep."},d:{n:"Simple miso soup with tofu & salmon",i:["Miso paste","Soft tofu","100g salmon flaked","Seaweed","Spring greens","Ginger"],s:"Dissolve miso in warm water. Add tofu, salmon, seaweed, greens."}},partner:["Stay calm and time anything that feels like contractions","Have the car ready and keys accessible at all times","Make sure she knows you're not going anywhere","Rest together when possible — labor is a marathon"],partnerFriend:"You're both in the waiting room now. Rest together when you can. Labor is a marathon and you both need to be ready.",fun:["Baby's brain will continue developing for years after birth","At birth, baby's head may be briefly cone-shaped from the birth canal","Baby will know your voice the moment they're born","The average first birth is at 40+2 — don't panic at week 40"]},
+40:{fruit:"Small pumpkin",e:"🎃",size:"51.2cm",w:"3.4kg",tri:"3rd",friend:"Due date week! Whether baby arrives today or in a few more days — this is it. You've carried them for 40 weeks. Every moment, every symptom, every sacrifice was worth it. You're incredible.",body:"Due date! Baby is fully ready. Labor may begin at any time. If not, your care team will discuss options at 41+ weeks. Baby is fully formed and ready to meet you.",syms:["Labor may begin","Show or water breaking","Strong contractions","Backache","Overwhelming emotions"],nuts:["Energy foods","Easily digestible","Light meals","Stay hydrated"],meals:{b:{n:"Labor energy dates toast",i:["Medjool dates","Almond butter","Whole grain toast","Banana","Honey"],s:"Simple high-energy, easy to eat."},l:{n:"Salmon & rice soup",i:["100g salmon","White rice","Veggie broth","Ginger","Spring greens","Lemon"],s:"Gentle, easy-to-digest. Perfect if labor is starting and appetite is low."},d:{n:"Nourishing miso broth bowl",i:["Miso","Soft tofu","Soba noodles","Spinach","Edamame","Sesame oil"],s:"Dissolve miso in warm water. Add everything. Warming, hydrating, gentle."}},partner:["This is IT. Be fully present — phones mostly down","Breathe with her, hold her hand, tell her she's incredible","This is the moment you've been preparing for. You're ready.","The first thing she sees should be your face and then her baby's"],partnerFriend:"This is the day. Everything you've done for 40 weeks has built to right now. Be calm, be steady, be fully present. You're ready.",fun:["Your baby already knows your voice, your heartbeat, your rhythm","The first cry stimulates the lungs to take their first breath of air","Babies can see faces up to about 30cm away — perfect breastfeeding distance","You are about to meet your best friend. It's the best day."]}};
+
+const MILESTONES=[{w:4,t:"Positive test",d:"Two lines that change everything."},{w:6,t:"Heartbeat detected",d:"Tiny heart beating ~100 bpm."},{w:8,t:"First prenatal visit",d:"Blood work and due date confirmed."},{w:12,t:"End of 1st trimester",d:"Risk drops. Time to share the news!"},{w:12,t:"12-week scan",d:"First major ultrasound."},{w:16,t:"Quickening",d:"First baby movement felt."},{w:20,t:"Anatomy scan",d:"Detailed check — optionally find out the sex."},{w:24,t:"Viability milestone",d:"Baby could survive with intensive support."},{w:28,t:"Third trimester",d:"Rapid brain development phase."},{w:32,t:"Baby is head-down",d:"Getting into position for birth."},{w:36,t:"Early term",d:"Lungs nearly fully mature."},{w:37,t:"Full term!",d:"Baby is ready for birth from here."},{w:40,t:"Due date",d:"The big day!"}];
+const SYMS_LIST=["Nausea","Fatigue","Heartburn","Back pain","Headache","Insomnia","Swelling","Braxton Hicks","Round ligament pain","Food cravings","Mood swings","Shortness of breath","Frequent urination","Constipation","Leg cramps"];
+const MOODS=["Happy","Anxious","Tired","Excited","Overwhelmed","Calm","Emotional","Grateful"];
+const SK='bloom_session_v2';
+
+let CU=null, CW=4, SR='mom', mood='', syms=[], kickCount=0, kickStart=null, kickTimer=null;
+
+// ─── STORAGE (localStorage) ──────────────────────────────────────────────────
+const LS = {
+  get(key) { try { const v=localStorage.getItem(key); return v?JSON.parse(v):null; } catch(e){return null;} },
+  set(key,val) { try { localStorage.setItem(key,JSON.stringify(val)); } catch(e){} },
+  del(key) { try { localStorage.removeItem(key); } catch(e){} }
+};
+
+function safeInt(v,fb){const n=parseInt(v,10);return(isNaN(n)||n<1||n>40)?fb:n;}
+function getWD(w){return WD[safeInt(w,4)];}
+
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function selectRole(r){SR=r;document.getElementById('rc-mom').classList.toggle('sel',r==='mom');document.getElementById('rc-partner').classList.toggle('sel',r==='partner');}
+function goToRole(){showScreen(SR==='mom'?'screen-signup-mom':'screen-signup-partner');}
+function showLoginFor(role){SR=role;document.getElementById('login-title').textContent=role==='mom'?'Welcome back':'Welcome back, partner';document.getElementById('login-sub').textContent=role==='mom'?'Good to see you.':'Good to have you here.';document.getElementById('login-switch').innerHTML=role==='mom'?`New? <a onclick="showScreen('screen-signup-mom')">Create account</a>`:`No account? <a onclick="showScreen('screen-signup-partner')">Join your partner</a>`;document.getElementById('login-error').style.display='none';showScreen('screen-login');}
+function genCode(email){const h=email.split('').reduce((a,c)=>((a<<5)-a)+c.charCodeAt(0),0);return'BLOOM-'+(Math.abs(h)%9000+1000);}
+
+function tryAutoLogin(){
+  const s=LS.get(SK);
+  if(!s){showScreen('screen-welcome');return;}
+  const u=LS.get('user:'+s.email);
+  if(!u){showScreen('screen-welcome');return;}
+  u.week=safeInt(u.week,4);CU=u;CW=u.week;SR=u.role||s.role||'mom';enterApp();
+}
+
+function doLogin(){
+  const email=(document.getElementById('login-email').value||'').trim();
+  const u=LS.get('user:'+email);
+  document.getElementById('login-error').style.display='none';
+  if(!u){document.getElementById('login-error').style.display='block';return;}
+  u.week=safeInt(u.week,4);CU=u;CW=u.week;SR=u.role||SR;
+  LS.set(SK,{email:u.email,role:u.role});enterApp();
+}
+
+function doSignupMom(){
+  const name=(document.getElementById('su-name').value||'Mama').trim();
+  const email=(document.getElementById('su-email').value||'mom_'+Date.now()+'@bloom.app').trim();
+  const week=safeInt(document.getElementById('su-week').value,4);
+  const dueDate=document.getElementById('su-due').value||'';
+  const code=genCode(email);
+  CU={name,email,role:'mom',week,code,dueDate};CW=week;SR='mom';
+  LS.set('user:'+email,CU);
+  LS.set('code:'+code,{momEmail:email,week,momName:name});
+  LS.set(SK,{email,role:'mom'});enterApp();
+}
+
+function doSignupPartner(){
+  const name=(document.getElementById('sp-name').value||'Partner').trim();
+  const email=(document.getElementById('sp-email').value||'partner_'+Date.now()+'@bloom.app').trim();
+  const code=(document.getElementById('sp-code').value||'').toUpperCase().trim();
+  let momWeek=4,momEmail='',momName='';
+  const codeData=LS.get('code:'+code);
+  if(codeData){momWeek=safeInt(codeData.week,4);momEmail=codeData.momEmail||'';momName=codeData.momName||'';}
+  CU={name,email,role:'partner',week:momWeek,linkedCode:code,momEmail,momName};CW=momWeek;SR='partner';
+  LS.set('user:'+email,CU);
+  LS.set(SK,{email,role:'partner'});enterApp();
+}
+
+function doSignOut(){LS.del(SK);CU=null;CW=4;SR='mom';showScreen('screen-welcome');}
+
+function enterApp(){
+  const isMom=CU.role==='mom';
+  const av=document.getElementById('user-avatar');
+  av.textContent=(CU.name||'U').substring(0,2).toUpperCase();
+  av.className='avatar '+(isMom?'av-mom':'av-partner');
+  document.getElementById('user-name-chip').textContent=CU.name;
+  document.getElementById('user-role-chip').textContent=(isMom?'mama':'partner')+' · sign out';
+  document.getElementById('mom-tabs-wrap').style.display=isMom?'block':'none';
+  document.getElementById('partner-tabs-wrap').style.display=isMom?'none':'block';
+  document.getElementById('prog-fill').className='progress-fill '+(isMom?'pf-mom':'pf-partner');
+  document.getElementById('week-update-btn').style.display=isMom?'inline-block':'none';
+  setupTabs(isMom?'mom-tabs':'partner-tabs');
+  showScreen('screen-main');renderAll();checkUnread();
+}
+
+function setupTabs(id){
+  document.querySelectorAll('#'+id+' .tab').forEach(t=>{
+    t.addEventListener('click',()=>{
+      document.querySelectorAll('#'+id+' .tab').forEach(x=>x.classList.remove('on'));
+      document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+      t.classList.add('on');document.getElementById(t.dataset.pane).classList.add('on');
+      if(t.dataset.pane==='pane-notes-mom'||t.dataset.pane==='pane-notes-partner'){markRead();checkUnread();}
+      if(t.dataset.pane==='pane-notes-mom')rNotesMom();
+      if(t.dataset.pane==='pane-notes-partner')rNotesPartner();
+      if(t.dataset.pane==='pane-journal')rJournal();
+      if(t.dataset.pane==='pane-kicks')rKicks();
+      if(t.dataset.pane==='pane-calendar')rCalendar();
+    });
+  });
+}
+
+function changeWeek(delta){const n=CW+delta;if(n>=1&&n<=40){CW=n;renderAll();}}
+function jumpToMyWeek(){CW=safeInt(CU&&CU.week,4);renderAll();}
+function showWeekModal(){document.getElementById('week-modal-select').value=safeInt(CU&&CU.week,4);document.getElementById('week-modal').style.display='block';}
+function hideWeekModal(){document.getElementById('week-modal').style.display='none';}
+function saveWeekModal(){
+  const nw=safeInt(document.getElementById('week-modal-select').value,4);
+  CW=nw;if(CU){CU.week=nw;LS.set('user:'+CU.email,CU);}
+  hideWeekModal();renderAll();
+}
+function getGreeting(){const h=new Date().getHours();if(h<12)return'Good morning';if(h<17)return'Good afternoon';return'Good evening';}
+function getTri(w){if(w<=12)return'1st trimester';if(w<=26)return'2nd trimester';return'3rd trimester';}
+
+function renderAll(){
+  const d=getWD(CW);
+  const myWeek=safeInt(CU&&CU.week,4);
+  const isMom=CU.role==='mom';
+  const weeksLeft=Math.max(0,40-myWeek);
+  document.getElementById('wk-label').textContent='Week '+CW;
+  document.getElementById('week-sub').textContent=CW===myWeek?getTri(CW)+' · '+weeksLeft+' week'+(weeksLeft===1?'':'s')+' to go':getTri(CW)+' · browsing';
+  document.getElementById('prog-fill').style.width=Math.round((myWeek/40)*100)+'%';
+  document.getElementById('btn-prev').disabled=CW<=1;
+  document.getElementById('btn-next').disabled=CW>=40;
+  if(isMom){rToday(d);rBody(d);rMeals(d);rMiles('pane-miles');rFun(d,'pane-fun');rInvite();rCalendar();
+    const activePane=document.querySelector('.pane.on');
+    if(activePane&&activePane.id==='pane-kicks')rKicks();
+    if(activePane&&activePane.id==='pane-journal')rJournal();
+    if(activePane&&activePane.id==='pane-notes-mom')rNotesMom();
+  }else{rPartnerHome(d);rPartnerTips(d);rPartnerBody(d);rMiles('pane-partner-miles');rFun(d,'pane-fun-p');
+    const activePane=document.querySelector('.pane.on');
+    if(activePane&&activePane.id==='pane-notes-partner')rNotesPartner();
+  }
+}
+
+function browsingBanner(){
+  const myWeek=safeInt(CU&&CU.week,4);
+  if(CW===myWeek)return'';
+  return`<div class="browsing-banner"><span>Browsing week ${CW} — your current week is ${myWeek}.</span><button class="btn-sm" style="font-size:11px;padding:4px 10px;flex-shrink:0" onclick="jumpToMyWeek()">Back to my week</button></div>`;
+}
+
+function rToday(d){
+  const myWeek=safeInt(CU&&CU.week,4);const isCur=CW===myWeek;
+  const wLeft=Math.max(0,40-myWeek);const pct=Math.round((myWeek/40)*100);
+  document.getElementById('pane-today').innerHTML=`
+    ${browsingBanner()}
+    <div class="greeting-band mom"><div class="greeting-fruit">${d.e}</div><div class="greeting-text mom">
+      <h2>${isCur?getGreeting()+', '+CU.name.split(' ')[0]+'!':'Week '+CW}</h2>
+      <p>${isCur?'Week '+CW+' · baby is a '+d.fruit+' ('+d.size+')':'Baby is a '+d.fruit+' · '+d.size+' · '+d.w}</p>
+    </div></div>
+    ${isCur?`<div class="stat-row"><div class="stat-box"><div class="stat-num">${myWeek}</div><div class="stat-lbl">weeks in</div></div><div class="stat-box"><div class="stat-num">${wLeft}</div><div class="stat-lbl">weeks to go</div></div><div class="stat-box"><div class="stat-num">${pct}%</div><div class="stat-lbl">of the way</div></div></div>`:''}
+    <div class="friend-msg"><div class="friend-name"><div class="friend-dot"></div>bloom says</div>${d.friend}</div>
+    <div class="card"><div class="card-title">This week</div><div class="card-body">${d.body}</div></div>
+    <div class="card"><div class="card-title">Common symptoms</div><div style="margin-top:6px">${d.syms.map(s=>`<span class="badge b-teal">${s}</span>`).join('')}</div></div>
+    <div class="card"><div class="card-title">Key nutrients</div><div style="margin-top:6px">${d.nuts.map(n=>`<span class="badge b-purple">${n}</span>`).join('')}</div></div>
+    <button style="width:100%;padding:10px;background:transparent;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);font-size:13px;color:var(--color-text-secondary);cursor:pointer;margin-top:4px;font-family:inherit" onclick="goTab('pane-journal','mom-tabs')">+ Log how you're feeling today</button>`;
+}
+
+function rBody(d){document.getElementById('pane-body').innerHTML=`${browsingBanner()}<div class="card"><div class="card-title">What's happening this week</div><div class="card-body">${d.body}</div></div><div class="card"><div class="card-title">Symptoms to expect</div><div style="margin-top:6px">${d.syms.map(s=>`<span class="badge b-coral">${s}</span>`).join('')}</div></div><div class="card"><div class="card-title">Key nutrients</div><div style="margin-top:6px">${d.nuts.map(n=>`<span class="badge b-purple">${n}</span>`).join('')}</div></div>`;}
+
+function rMeals(d){const m=d.meals;const ic={b:'☀️',l:'🌿',d:'🌙'};const lb={b:'Breakfast',l:'Lunch',d:'Dinner'};document.getElementById('pane-meals').innerHTML=`${browsingBanner()}<div class="friend-msg" style="margin-bottom:1rem"><div class="friend-name"><div class="friend-dot"></div>meal note</div>All meals are pescatarian & onion-free. Tap to expand.</div>${Object.keys(m).map((k,i)=>`<div class="recipe-block"><div class="recipe-hdr" onclick="toggleR(${i})"><span><span style="font-size:14px">${ic[k]}</span> ${lb[k]}: ${m[k].n}</span><em id="arr-${i}">▾</em></div><div class="recipe-body" id="rb-${i}"><ul>${m[k].i.map(x=>`<li>${x}</li>`).join('')}</ul><p>${m[k].s}</p></div></div>`).join('')}`;}
+
+function rMiles(pid){document.getElementById(pid).innerHTML=MILESTONES.map(m=>{const cls=m.w<CW?'done':m.w===CW?'now':'future';const lbl=m.w<CW?'✓':m.w<=CW+2?'coming up':`week ${m.w}`;return`<div class="milestone-row"><div class="mdot ${cls}"></div><div class="mtext"><h4>${m.t} <span style="font-size:11px;color:var(--color-text-tertiary);font-weight:400">${lbl}</span></h4><p>${m.d}</p></div></div>`;}).join('');}
+
+function rFun(d,pid){document.getElementById(pid).innerHTML=`<div class="card" style="margin-bottom:1rem"><div style="display:flex;align-items:center;gap:16px"><div style="font-size:56px;line-height:1">${d.e}</div><div><div style="font-size:12px;color:var(--color-text-secondary);margin-bottom:2px">your baby is about the size of a</div><div style="font-size:20px;font-weight:500">${d.fruit}</div><div style="font-size:13px;color:var(--color-text-secondary);margin-top:2px">${d.size} · ${d.w}</div></div></div></div>${d.fun.map(f=>`<div class="fun-box"><strong>Did you know?</strong> ${f}</div>`).join('')}`;}
+
+function rInvite(){const code=CU.code||genCode(CU.email||'user');document.getElementById('pane-invite').innerHTML=`<div class="card"><div class="card-title">Invite your partner to Bloom</div><div class="card-body">Share this code with your partner. They enter it when creating their account to link to your pregnancy.</div><div class="code-box"><div style="font-size:12px;color:var(--color-text-secondary);margin-bottom:6px">your invite code</div><div class="code-big">${code}</div></div><div class="notice" style="margin-top:1rem">⚠️ Since this uses local storage, notes sync only on the same device/browser. For real sync between devices, a Firebase backend is needed.</div></div>`;}
+
+function rPartnerHome(d){
+  const myWeek=safeInt(CU&&CU.week,4);const isCur=CW===myWeek;
+  document.getElementById('pane-partner-home').innerHTML=`${browsingBanner()}<div class="greeting-band partner"><div class="greeting-fruit">${d.e}</div><div class="greeting-text partner"><h2>${isCur?getGreeting()+', '+CU.name.split(' ')[0]+'!':'Week '+CW}</h2><p>${isCur?'Week '+CW+' · baby is a '+d.fruit:'Baby is a '+d.fruit+' · '+d.size}</p></div></div><div class="friend-msg"><div class="friend-name"><div class="friend-dot"></div>bloom for partners</div>${d.partnerFriend}</div><div class="card"><div class="card-title">What she's going through this week</div><div class="card-body">${d.body}</div></div><div class="card"><div class="card-title">She may be experiencing</div><div style="margin-top:6px">${d.syms.map(s=>`<span class="badge b-purple">${s}</span>`).join('')}</div></div>`;}
+
+function rPartnerTips(d){document.getElementById('pane-partner-tips').innerHTML=`<div class="card" style="background:#EEEDFE;border-color:#AFA9EC"><div class="card-title" style="color:#26215C">How to support her this week</div><div class="card-body" style="color:#534AB7">Small things matter more than grand gestures.</div></div>${d.partner.map(t=>`<div class="partner-tip">${t}</div>`).join('')}`;}
+
+function rPartnerBody(d){document.getElementById('pane-partner-body').innerHTML=`<div class="card"><div class="card-title">Baby's development this week</div><div class="card-body">${d.body}</div></div><div class="card"><div class="card-title">Size this week</div><div style="display:flex;align-items:center;gap:16px;padding:8px 0"><div style="font-size:44px">${d.e}</div><div><div style="font-size:18px;font-weight:500">${d.fruit}</div><div style="font-size:13px;color:var(--color-text-secondary)">${d.size} · ${d.w}</div></div></div></div>`;}
+
+// ─── NOTES (shared via localStorage key based on mama's email) ───────────────
+function noteKey(){return'notes:'+(CU.role==='mom'?CU.email:(CU.momEmail||'__shared'));}
+
+function getNotes(){return LS.get(noteKey())||[];}
+function saveNotes(n){LS.set(noteKey(),n);}
+
+function checkUnread(){
+  if(!CU)return;
+  const notes=getNotes();
+  const isMom=CU.role==='mom';
+  const unread=notes.filter(n=>isMom?(!n.readByMom&&n.from==='partner'):(!n.readByPartner&&n.from==='mom'));
+  const dm=document.getElementById('mom-unread-dot');
+  const dp=document.getElementById('partner-unread-dot');
+  if(dm)dm.style.display=isMom&&unread.length?'inline-block':'none';
+  if(dp)dp.style.display=!isMom&&unread.length?'inline-block':'none';
+}
+
+function markRead(){
+  const n=getNotes();const isMom=CU&&CU.role==='mom';
+  n.forEach(x=>{if(isMom&&x.from==='partner')x.readByMom=true;if(!isMom&&x.from==='mom')x.readByPartner=true;});
+  saveNotes(n);
+}
+
+function rNotesMom(){
+  const notes=getNotes();const el=document.getElementById('pane-notes-mom');if(!el)return;
+  const myName=CU.name;const pName=notes.find(n=>n.from==='partner')?.senderName||'your partner';
+  const bubbles=notes.length?notes.map(n=>{const isP=n.from==='partner';return`<div class="note-bubble ${isP?'note-from-partner':'note-from-mom'}"><div class="note-sender">${isP?pName:myName}</div><div class="note-text">${n.text}</div><div class="note-meta">${n.date} · week ${n.week}</div></div>`;}).join(''):'<div class="empty-state" style="padding:1.5rem 0">No notes yet. Your partner can leave you little love notes here.</div>';
+  el.innerHTML=`<div class="friend-msg"><div class="friend-name"><div class="friend-dot"></div>bloom says</div>This is your little thread with your partner. Sweet nothings, encouragements, little reminders.</div><div class="notes-wrap">${bubbles}</div><div class="note-input-row"><textarea id="mom-note-input" placeholder="Write something back..."></textarea><button class="send-btn send-btn-mom" onclick="sendNote('mom')">Send</button></div>`;
+}
+
+function rNotesPartner(){
+  const notes=getNotes();const el=document.getElementById('pane-notes-partner');if(!el)return;
+  const myName=CU.name;const mName=CU.momName||notes.find(n=>n.from==='mom')?.senderName||'her';
+  const bubbles=notes.length?notes.map(n=>{const isMom=n.from==='mom';return`<div class="note-bubble ${isMom?'note-from-mom':'note-from-partner'}"><div class="note-sender">${isMom?mName:myName}</div><div class="note-text">${n.text}</div><div class="note-meta">${n.date} · week ${n.week}</div></div>`;}).join(''):'<div class="empty-state" style="padding:1.5rem 0">Leave her a little note — she\'ll see it when she opens Bloom.</div>';
+  el.innerHTML=`<div class="partner-hero" style="margin-bottom:1rem"><div style="font-size:14px;font-weight:500;color:#26215C">Little notes</div><div style="font-size:13px;color:#534AB7;margin-top:4px">Leave her something sweet. She'll see it when she opens her app.</div></div><div class="notes-wrap">${bubbles}</div><div class="note-input-row"><textarea id="partner-note-input" placeholder="I'm thinking of you... you're doing amazing... I love you..."></textarea><button class="send-btn send-btn-partner" onclick="sendNote('partner')">Send</button></div>`;
+}
+
+function sendNote(from){
+  const id=from==='mom'?'mom-note-input':'partner-note-input';
+  const text=document.getElementById(id)?.value?.trim();if(!text)return;
+  const notes=getNotes();
+  notes.push({from,text,senderName:CU.name,date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}),week:CW,readByMom:from==='mom',readByPartner:from==='partner'});
+  saveNotes(notes);
+  if(from==='mom')rNotesMom();else rNotesPartner();
+  checkUnread();
+}
+
+// ─── KICK COUNTER ─────────────────────────────────────────────────────────────
+function rKicks(){
+  const el=document.getElementById('pane-kicks');if(!el)return;
+  el.innerHTML=`<div class="friend-msg"><div class="friend-name"><div class="friend-dot"></div>bloom says</div>Aim for 10 kicks in 2 hours. Every baby has their own rhythm — you'll learn yours over time.</div><div class="card" style="text-align:center"><div class="card-title" style="text-align:center">Tap every time you feel a movement</div><div style="margin:1rem 0"><div class="kick-circle" onclick="addKick()" id="kick-circle"><div class="kick-num" id="kick-num">0</div><div class="kick-lbl">kicks</div></div><div id="kick-timer" style="font-size:12px;color:var(--color-text-secondary);margin-bottom:1rem;min-height:18px"></div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button onclick="startKick()" style="padding:7px 16px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);font-size:13px;cursor:pointer;color:var(--color-text-secondary);font-family:inherit">Start session</button><button onclick="saveKick()" style="padding:7px 16px;border:none;border-radius:var(--border-radius-md);background:#1D9E75;color:#fff;font-size:13px;cursor:pointer;font-family:inherit">Save & done</button><button onclick="resetKick()" style="padding:7px 16px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);font-size:13px;cursor:pointer;color:var(--color-text-secondary);font-family:inherit">Reset</button></div></div></div><div id="kick-list"></div>`;
+  loadKicks();
+}
+
+function addKick(){if(!kickStart){kickStart=new Date();updKT();}kickCount++;document.getElementById('kick-num').textContent=kickCount;const c=document.getElementById('kick-circle');c.style.background='#9FE1CB';setTimeout(()=>c.style.background='#E1F5EE',180);if(kickCount>=10){const t=document.getElementById('kick-timer');if(t)t.textContent='🎉 10 kicks reached!';}}
+function startKick(){kickCount=0;kickStart=new Date();document.getElementById('kick-num').textContent='0';updKT();}
+function resetKick(){kickCount=0;kickStart=null;if(kickTimer)clearInterval(kickTimer);const n=document.getElementById('kick-num');if(n)n.textContent='0';const t=document.getElementById('kick-timer');if(t)t.textContent='';}
+function updKT(){if(kickTimer)clearInterval(kickTimer);kickTimer=setInterval(()=>{if(!kickStart)return;const m=Math.floor((new Date()-kickStart)/60000);const s=Math.floor(((new Date()-kickStart)%60000)/1000);const el=document.getElementById('kick-timer');if(el&&kickCount<10)el.textContent=`${m}m ${s}s`;},1000);}
+function saveKick(){if(kickCount===0)return;const mins=kickStart?Math.round((new Date()-kickStart)/60000):0;const s={count:kickCount,mins,date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),week:CW};let arr=LS.get('kicks:'+CU.email)||[];arr.push(s);LS.set('kicks:'+CU.email,arr);resetKick();loadKicks();}
+function loadKicks(){let arr=LS.get('kicks:'+CU.email)||[];const el=document.getElementById('kick-list');if(!el)return;if(!arr.length){el.innerHTML='<div class="empty-state">No sessions saved yet.</div>';return;}el.innerHTML='<div style="font-size:13px;font-weight:500;margin-bottom:8px">Recent sessions</div>'+arr.slice().reverse().slice(0,8).map(s=>`<div class="kick-row"><span>${s.count} kicks in ${s.mins} min</span><em style="color:var(--color-text-secondary);font-style:normal;font-size:12px">Week ${s.week} · ${s.date}</em></div>`).join('');}
+
+// ─── JOURNAL ──────────────────────────────────────────────────────────────────
+function rJournal(){
+  const el=document.getElementById('pane-journal');if(!el)return;
+  let entries=LS.get('journal:'+CU.email)||[];
+  const eHTML=entries.length?entries.slice().reverse().map(e=>`<div class="journal-entry"><div class="je-date">Week ${e.week} · ${e.date}</div><div class="je-text">${e.text||'(no notes)'}</div><div class="je-tags">${e.mood?`<span class="badge b-pink">${e.mood}</span>`:''} ${(e.symptoms||[]).map(s=>`<span class="badge b-teal">${s}</span>`).join('')}</div></div>`).join(''):'<div class="empty-state">No entries yet. Write your first one below.</div>';
+  el.innerHTML=`<div class="card"><div class="card-title">How are you feeling today?</div><div style="margin:10px 0 6px"><div class="section-label">Mood</div><div class="mood-row">${MOODS.map(m=>`<button class="mood-btn" onclick="selMood('${m}')" id="mood-${m}">${m}</button>`).join('')}</div></div><div style="margin-bottom:10px"><div class="section-label">Symptoms</div><div class="symptom-grid">${SYMS_LIST.map(s=>`<div class="sym-btn" onclick="togSym(this)" data-sym="${s}">${s}</div>`).join('')}</div></div><div class="field" style="margin-bottom:10px"><div class="section-label">Notes — whatever's on your mind</div><textarea id="journal-text" placeholder="Today I felt... I noticed... I'm worried about... I'm grateful for..."></textarea></div><button class="btn-primary" onclick="saveEntry()">Save entry</button></div><div style="margin-top:1.5rem"><div style="font-size:14px;font-weight:500;margin-bottom:1rem">Past entries</div>${eHTML}</div>`;
+}
+
+function selMood(m){mood=m;document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('sel'));const btn=document.getElementById('mood-'+m);if(btn)btn.classList.add('sel');}
+function togSym(el){const s=el.dataset.sym;if(el.classList.contains('sel')){el.classList.remove('sel');syms=syms.filter(x=>x!==s);}else{el.classList.add('sel');syms.push(s);}}
+function saveEntry(){
+  const text=document.getElementById('journal-text').value.trim();
+  if(!text&&!mood&&syms.length===0)return;
+  const e={week:CW,date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),text,mood,symptoms:[...syms]};
+  let entries=LS.get('journal:'+CU.email)||[];entries.push(e);
+  LS.set('journal:'+CU.email,entries);mood='';syms=[];rJournal();
+}
+
+function goTab(pid,tid){
+  document.querySelectorAll('#'+tid+' .tab').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+  const t=document.querySelector('#'+tid+' [data-pane="'+pid+'"]');if(t)t.classList.add('on');
+  document.getElementById(pid).classList.add('on');
+  if(pid==='pane-journal')rJournal();
+}
+function toggleR(i){const b=document.getElementById('rb-'+i);const a=document.getElementById('arr-'+i);b.classList.toggle('open');a.textContent=b.classList.contains('open')?'▴':'▾';}
+
+// ─── CALENDAR ─────────────────────────────────────────────────────────────────
+function getDueDate(){
+  // Try user's stored due date, then derive from current week
+  if(CU&&CU.dueDate)return new Date(CU.dueDate+'T12:00:00');
+  // Derive: due date = today + (40 - currentWeek) * 7 days
+  const myWeek=safeInt(CU&&CU.week,4);
+  const d=new Date();d.setDate(d.getDate()+(40-myWeek)*7);return d;
+}
+
+function getWeekStart(weekNum){
+  // Week 1 starts 39 weeks before due date (due date = end of week 40)
+  const due=getDueDate();
+  const week1Start=new Date(due);
+  week1Start.setDate(due.getDate()-((40-1)*7+6));// due date is last day of week 40
+  const start=new Date(week1Start);
+  start.setDate(week1Start.getDate()+(weekNum-1)*7);
+  return start;
+}
+
+function fmtDate(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});}
+function fmtDateFull(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});}
+function fmtMonth(d){return d.toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
+
+function saveDueDate(val){
+  if(!CU)return;CU.dueDate=val;LS.set('user:'+CU.email,CU);rCalendar();
+}
+
+function rCalendar(){
+  const el=document.getElementById('pane-calendar');if(!el)return;
+  const myWeek=safeInt(CU&&CU.week,4);
+  const hasDue=!!(CU&&CU.dueDate);
+  const dueDate=getDueDate();
+  const today=new Date();today.setHours(0,0,0,0);
+
+  // Due date input section
+  const dueSec=`<div class="card" style="margin-bottom:1rem">
+    <div class="card-title">Due date</div>
+    <div class="card-body" style="margin-bottom:10px">${hasDue?`Your due date is set to <strong>${fmtDateFull(dueDate)}</strong>. All week dates are calculated from this.`:'Enter your due date to anchor all weeks to real calendar dates. If you skip this, we estimate based on your current week.'}</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="date" id="cal-due-input" value="${CU&&CU.dueDate?CU.dueDate:''}" style="flex:1;font-size:14px;padding:8px 10px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);font-family:inherit">
+      <button onclick="saveDueDate(document.getElementById('cal-due-input').value)" style="padding:8px 16px;background:#1D9E75;color:#fff;border:none;border-radius:var(--border-radius-md);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap">Save date</button>
+    </div>
+  </div>`;
+
+  // Build week rows, grouped by month
+  let html='';let lastMonth='';
+  const TRI_COLORS={
+    '1st':{bg:'#E1F5EE',border:'#9FE1CB',text:'#085041',label:'1st trimester'},
+    '2nd':{bg:'#EEEDFE',border:'#AFA9EC',text:'#26215C',label:'2nd trimester'},
+    '3rd':{bg:'#FBEAF0',border:'#F0ABCB',text:'#72243E',label:'3rd trimester'}
+  };
+
+  for(let w=1;w<=40;w++){
+    const wd=WD[w];
+    const start=getWeekStart(w);
+    const end=new Date(start);end.setDate(start.getDate()+6);
+    const monthKey=fmtMonth(start);
+    const tc=TRI_COLORS[wd.tri];
+    const isCurrent=w===myWeek;
+    const isPast=w<myWeek;
+    const isFuture=w>myWeek;
+    const isNearFuture=w>myWeek&&w<=myWeek+4;
+    const startedThisWeek=today>=start&&today<=end;
+
+    // Month header
+    if(monthKey!==lastMonth){
+      if(lastMonth!=='')html+='</div>';
+      html+=`<div style="font-size:12px;font-weight:600;color:var(--color-text-tertiary);letter-spacing:0.5px;text-transform:uppercase;margin:1.25rem 0 8px;padding-bottom:6px;border-bottom:0.5px solid var(--color-border-tertiary)">${monthKey}</div><div>`;
+      lastMonth=monthKey;
+    }
+
+    // Row style
+    let rowStyle='display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--border-radius-md);margin-bottom:6px;cursor:pointer;transition:opacity 0.15s;';
+    let numStyle='width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;';
+    let textOpacity='';
+
+    if(isCurrent||startedThisWeek){
+      rowStyle+=`background:${tc.bg};border:1.5px solid ${tc.border};`;
+      numStyle+=`background:${tc.border};color:#fff;`;
+    } else if(isPast){
+      rowStyle+=`background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);`;
+      numStyle+=`background:var(--color-border-secondary);color:var(--color-text-tertiary);`;
+      textOpacity='opacity:0.6;';
+    } else {
+      rowStyle+=`background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);`;
+      numStyle+=`background:var(--color-background-secondary);color:var(--color-text-secondary);`;
+    }
+
+    const checkmark=isPast?'<span style="font-size:12px;color:#9FE1CB;flex-shrink:0">✓</span>':'';
+    const currentBadge=isCurrent?`<span style="font-size:10px;background:${tc.border};color:#fff;padding:2px 8px;border-radius:10px;font-weight:500;flex-shrink:0">you are here</span>`:'';
+    const todayBadge=startedThisWeek&&!isCurrent?`<span style="font-size:10px;background:#5DCAA5;color:#fff;padding:2px 8px;border-radius:10px;font-weight:500;flex-shrink:0">this week</span>`:'';
+
+    html+=`<div style="${rowStyle}" onclick="jumpToWeek(${w})">
+      <div style="${numStyle}">${w}</div>
+      <div style="flex:1;min-width:0;${textOpacity}">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:13px;font-weight:${isCurrent?'600':'500'};color:var(--color-text-primary)">${wd.e} ${wd.fruit}</span>
+          ${currentBadge}${todayBadge}
+        </div>
+        <div style="font-size:11px;color:var(--color-text-secondary);margin-top:2px">${fmtDate(start)} – ${fmtDate(end)}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;${textOpacity}">
+        <div style="font-size:11px;font-weight:500;color:${tc.text};background:${tc.bg};padding:2px 8px;border-radius:10px">${wd.tri}</div>
+        <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:3px">${wd.size}</div>
+      </div>
+      ${checkmark}
+    </div>`;
+  }
+  if(lastMonth!=='')html+='</div>';
+
+  // Due date callout
+  const dueRow=`<div style="margin-top:1rem;padding:16px;background:#FFF8E1;border:1.5px solid #FFD54F;border-radius:var(--border-radius-lg);display:flex;align-items:center;gap:14px">
+    <div style="font-size:32px">🎃</div>
+    <div><div style="font-size:14px;font-weight:500;color:#6D4C00">Due date</div>
+    <div style="font-size:13px;color:#6D4C00;margin-top:2px">${fmtDateFull(dueDate)}</div>
+    <div style="font-size:11px;color:#A67C00;margin-top:2px">${hasDue?'Based on your saved due date':'Estimated from your current week'}</div></div>
+  </div>`;
+
+  el.innerHTML=dueSec+`<div style="margin-bottom:0.5rem;font-size:13px;color:var(--color-text-secondary)">Tap any week to jump to it. Weeks are <strong style="color:var(--color-text-primary)">Mon–Sun</strong>.</div>`+html+dueRow;
+}
+
+function jumpToWeek(w){
+  CW=w;renderAll();
+  // Switch to Today tab
+  document.querySelectorAll('#mom-tabs .tab').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+  const t=document.querySelector('#mom-tabs [data-pane="pane-today"]');if(t)t.classList.add('on');
+  document.getElementById('pane-today').classList.add('on');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ─── BOOT ──────────────────────────────────────────────────────────────────────
+tryAutoLogin();
+</script>
+</body>
+</html>
