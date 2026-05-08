@@ -53,7 +53,9 @@
   .wnav-btn { width: 34px; height: 34px; border-radius: 50%; border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .wnav-btn:hover { background: var(--color-background-secondary); }
   .wnav-btn:disabled { opacity: 0.3; cursor: default; }
-  .week-label { font-size: 17px; font-weight: 500; color: var(--color-text-primary); min-width: 140px; text-align: center; }
+  .week-label { font-size: 17px; font-weight: 500; color: var(--color-text-primary); min-width: 140px; text-align: center; user-select: none; }
+  .week-label.tappable { cursor: pointer; border-bottom: 1px dashed var(--color-border-secondary); padding-bottom: 1px; }
+  .week-label.tappable:hover { color: var(--teal-mid, #5DCAA5); }
   .week-sub { text-align: center; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 1rem; }
   .progress-track { height: 5px; background: var(--color-background-secondary); border-radius: 3px; margin-bottom: 1.5rem; overflow: hidden; }
   .progress-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
@@ -255,6 +257,10 @@
 
   <div id="week-modal" style="display:none;background:var(--color-background-secondary);border-radius:var(--border-radius-lg);padding:1.25rem;margin-bottom:1rem;border:0.5px solid var(--color-border-tertiary)">
     <div style="font-size:14px;font-weight:500;margin-bottom:10px">What week are you on?</div>
+    <div id="week-modal-suggestion" style="display:none;font-size:12px;background:#E1F5EE;border:0.5px solid #9FE1CB;color:#085041;padding:8px 10px;border-radius:var(--border-radius-md);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span id="week-modal-suggestion-text"></span>
+      <button id="week-modal-suggestion-btn" onclick="useCalendarWeek()" style="font-size:11px;padding:4px 10px;background:#1D9E75;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit;flex-shrink:0">Use this</button>
+    </div>
     <div style="display:flex;gap:8px;align-items:center">
       <select id="week-modal-select" style="flex:1;font-size:14px;padding:8px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);font-family:inherit">
         <option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option>
@@ -279,7 +285,7 @@
 
   <div class="week-nav">
     <button class="wnav-btn" id="btn-prev" onclick="changeWeek(-1)">&#8249;</button>
-    <div class="week-label" id="wk-label">Week 4</div>
+    <div class="week-label" id="wk-label" onclick="onWeekLabelTap()" title="Tap to update your current week">Week 4</div>
     <button class="wnav-btn" id="btn-next" onclick="changeWeek(1)">&#8250;</button>
   </div>
   <div class="week-sub" id="week-sub"></div>
@@ -472,13 +478,41 @@ function setupTabs(id){
 
 function changeWeek(delta){const n=CW+delta;if(n>=1&&n<=40){CW=n;renderAll();}}
 function jumpToMyWeek(){CW=safeInt(CU&&CU.week,4);renderAll();}
-function showWeekModal(){document.getElementById('week-modal-select').value=safeInt(CU&&CU.week,4);document.getElementById('week-modal').style.display='block';}
+function showWeekModal(){
+  const saved=safeInt(CU&&CU.week,4);
+  document.getElementById('week-modal-select').value=saved;
+  // Suggest calendar week if user has a due date and it disagrees with saved
+  const sugg=document.getElementById('week-modal-suggestion');
+  const calc=getCurrentWeekFromDueDate();
+  if(calc&&calc!==saved){
+    document.getElementById('week-modal-suggestion-text').textContent='Based on your due date, today is Week '+calc+'.';
+    sugg.style.display='flex';
+  } else {
+    sugg.style.display='none';
+  }
+  document.getElementById('week-modal').style.display='block';
+}
 function hideWeekModal(){document.getElementById('week-modal').style.display='none';}
 function saveWeekModal(){
   const nw=safeInt(document.getElementById('week-modal-select').value,4);
-  CW=nw;if(CU){CU.week=nw;LS.set('user:'+CU.email,CU);}
+  CW=nw;
+  if(CU){
+    CU.week=nw;LS.set('user:'+CU.email,CU);
+    // Keep the partner-lookup row in sync so a partner who logs in later sees the right week
+    if(CU.role==='mom'&&CU.code){
+      LS.set('code:'+CU.code,{momEmail:CU.email,week:nw,momName:CU.name,dueDate:CU.dueDate||''});
+    }
+  }
   hideWeekModal();renderAll();
 }
+function useCalendarWeek(){
+  const calc=getCurrentWeekFromDueDate();
+  if(!calc)return;
+  document.getElementById('week-modal-select').value=calc;
+  saveWeekModal();
+}
+// Tapping the week label on the home screen opens the update modal (mom only).
+function onWeekLabelTap(){if(CU&&CU.role==='mom')showWeekModal();}
 function getGreeting(){const h=new Date().getHours();if(h<12)return'Good morning';if(h<17)return'Good afternoon';return'Good evening';}
 function getTri(w){if(w<=12)return'1st trimester';if(w<=26)return'2nd trimester';return'3rd trimester';}
 
@@ -487,7 +521,10 @@ function renderAll(){
   const myWeek=safeInt(CU&&CU.week,4);
   const isMom=CU.role==='mom';
   const weeksLeft=Math.max(0,40-myWeek);
-  document.getElementById('wk-label').textContent='Week '+CW;
+  const wkLabelEl=document.getElementById('wk-label');
+  wkLabelEl.textContent='Week '+CW;
+  // Visual cue (dashed underline) that mom can tap the week label to update it
+  wkLabelEl.classList.toggle('tappable',isMom);
   document.getElementById('week-sub').textContent=CW===myWeek?getTri(CW)+' · '+weeksLeft+' week'+(weeksLeft===1?'':'s')+' to go':getTri(CW)+' · browsing';
   document.getElementById('prog-fill').style.width=Math.round((myWeek/40)*100)+'%';
   document.getElementById('btn-prev').disabled=CW<=1;
@@ -642,13 +679,27 @@ function getDueDate(){
 }
 
 function getWeekStart(weekNum){
-  // Week 1 starts 39 weeks before due date (due date = end of week 40)
+  // Week N covers medical "N weeks 0d → N weeks 6d", so Week 40 starts on the due date
+  // (EDD = 40w0d). Week 1 starts 39 weeks before EDD.
   const due=getDueDate();
-  const week1Start=new Date(due);
-  week1Start.setDate(due.getDate()-((40-1)*7+6));// due date is last day of week 40
-  const start=new Date(week1Start);
-  start.setDate(week1Start.getDate()+(weekNum-1)*7);
+  const start=new Date(due);
+  start.setDate(due.getDate()-((40-weekNum)*7));
   return start;
+}
+
+// Given today's date and the saved due date, return the medical week (1-40) the user
+// is currently in. Used to auto-sync CU.week when due date changes and to suggest the
+// right week in the update-week modal.
+function getCurrentWeekFromDueDate(){
+  if(!CU||!CU.dueDate)return null;
+  const due=new Date(CU.dueDate+'T12:00:00');
+  const today=new Date();today.setHours(12,0,0,0);
+  const msPerDay=1000*60*60*24;
+  const daysFromLMP=280-Math.round((due-today)/msPerDay);
+  const w=Math.floor(daysFromLMP/7);
+  if(w<1)return 1;
+  if(w>40)return 40;
+  return w;
 }
 
 function fmtDate(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});}
@@ -656,7 +707,20 @@ function fmtDateFull(d){return d.toLocaleDateString('en-GB',{day:'numeric',month
 function fmtMonth(d){return d.toLocaleDateString('en-GB',{month:'long',year:'numeric'});}
 
 function saveDueDate(val){
-  if(!CU)return;CU.dueDate=val;LS.set('user:'+CU.email,CU);rCalendar();
+  if(!CU)return;
+  CU.dueDate=val;
+  // Auto-sync the saved week to match the due date so the app, the calendar, and
+  // the user's doctor are all on the same page. This is the source of truth fix.
+  const calcWeek=getCurrentWeekFromDueDate();
+  if(calcWeek&&calcWeek!==CU.week){
+    CU.week=calcWeek;CW=calcWeek;
+  }
+  LS.set('user:'+CU.email,CU);
+  // Keep partner's lookup in sync too if mom updates due date later
+  if(CU.role==='mom'&&CU.code){
+    LS.set('code:'+CU.code,{momEmail:CU.email,week:CU.week,momName:CU.name,dueDate:CU.dueDate});
+  }
+  renderAll();
 }
 
 function rCalendar(){
