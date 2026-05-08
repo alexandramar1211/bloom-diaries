@@ -197,7 +197,7 @@
     <div class="field"><label>Your name</label><input type="text" id="su-name" placeholder="Sofia"></div>
     <div class="field"><label>Email</label><input type="email" id="su-email" placeholder="you@email.com"></div>
     <div class="field"><label>Password</label><input type="password" id="su-pass" placeholder="Create a password"></div>
-    <div class="field"><label>Due date <span style="color:var(--color-text-tertiary);font-weight:400">(optional — unlocks the calendar)</span></label><input type="date" id="su-due" placeholder="DD/MM/YYYY"></div>
+    <div class="field"><label>Due date <span style="color:var(--color-text-tertiary);font-weight:400">(optional — auto-fills your current week)</span></label><input type="date" id="su-due" placeholder="DD/MM/YYYY" onchange="syncSignupWeekFromDue()"></div>
     <div class="field"><label>Current week</label>
       <select id="su-week">
         <option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option>
@@ -419,15 +419,30 @@ function doLogin(){
   LS.set(SK,{email:u.email,role:u.role});enterApp();
 }
 
+// On the signup form: when mom picks a due date, auto-update the week dropdown
+// so the form visually matches what we'll save. This is purely cosmetic — the real
+// source-of-truth derivation happens in doSignupMom.
+function syncSignupWeekFromDue(){
+  const due=document.getElementById('su-due').value||'';
+  if(!due)return;
+  const w=getCurrentWeekFromDueDate(due);
+  if(w){document.getElementById('su-week').value=w;}
+}
+
 function doSignupMom(){
   const name=(document.getElementById('su-name').value||'Mama').trim();
   const email=(document.getElementById('su-email').value||'mom_'+Date.now()+'@bloom.app').trim();
-  const week=safeInt(document.getElementById('su-week').value,4);
   const dueDate=document.getElementById('su-due').value||'';
+  // Due date is the source of truth: if given, derive the current week from it.
+  // Only fall back to the dropdown when no due date is entered.
+  const dropdownWeek=safeInt(document.getElementById('su-week').value,4);
+  const week=dueDate?(getCurrentWeekFromDueDate(dueDate)||dropdownWeek):dropdownWeek;
   const code=genCode(email);
   CU={name,email,role:'mom',week,code,dueDate};CW=week;SR='mom';
   LS.set('user:'+email,CU);
-  LS.set('code:'+code,{momEmail:email,week,momName:name});
+  // Keep partner-lookup in sync with the real values, including dueDate so partners
+  // can pick up the live week when they sign in (used by the v2 partner-sync work).
+  LS.set('code:'+code,{momEmail:email,week,momName:name,dueDate});
   LS.set(SK,{email,role:'mom'});enterApp();
 }
 
@@ -687,12 +702,14 @@ function getWeekStart(weekNum){
   return start;
 }
 
-// Given today's date and the saved due date, return the medical week (1-40) the user
-// is currently in. Used to auto-sync CU.week when due date changes and to suggest the
-// right week in the update-week modal.
-function getCurrentWeekFromDueDate(){
-  if(!CU||!CU.dueDate)return null;
-  const due=new Date(CU.dueDate+'T12:00:00');
+// Given a due date (YYYY-MM-DD), return the medical week (1-40) the user is currently
+// in. Pass an explicit string for signup; defaults to CU.dueDate when called without
+// args from elsewhere in the app.
+function getCurrentWeekFromDueDate(dueDateStr){
+  const ds=dueDateStr||(CU&&CU.dueDate)||'';
+  if(!ds)return null;
+  const due=new Date(ds+'T12:00:00');
+  if(isNaN(due.getTime()))return null;
   const today=new Date();today.setHours(12,0,0,0);
   const msPerDay=1000*60*60*24;
   const daysFromLMP=280-Math.round((due-today)/msPerDay);
